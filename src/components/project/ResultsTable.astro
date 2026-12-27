@@ -1,0 +1,95 @@
+---
+/* A small table of results with thin lines, and a note in small text underneath. */
+interface Props {
+  head: string[]
+  rows: string[][] // each starts with its name
+  note?: string
+}
+
+const { head, rows, note } = Astro.props
+---
+
+<div class="results">
+  <table>
+    <thead>
+      <tr>{head.map((name) => <th scope="col">{name}</th>)}</tr>
+    </thead>
+    <tbody>
+      {
+        rows.map(([name, ...values]) => (
+          <tr>
+            <th scope="row">{name}</th>
+            {values.map((value) => (
+              <td>{value}</td>
+            ))}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  {note && <p class="note">{note}</p>}
+</div>
+
+<style>
+  .results {
+    --line: #88888855;
+
+    margin: 2.5rem 0;
+  }
+
+  .results table {
+    display: table;
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+
+    color: var(--fg);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  .results tr {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+
+    background: none;
+  }
+
+  .results :is(th, td) {
+    padding: 0.6rem 0.75rem;
+    border: 0;
+
+    background: none;
+    font-weight: inherit;
+    text-align: right;
+    white-space: normal;
+  }
+
+  .results :is(th, td):first-child {
+    padding-left: 0;
+
+    text-align: left;
+  }
+
+  .results :is(th, td):last-child {
+    padding-right: 0;
+  }
+
+  .results thead th {
+    color: var(--fg-deep);
+    font-weight: 500;
+  }
+
+  .results td {
+    color: var(--fg-deeper);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .results .note {
+    margin: 0.75rem 0 0;
+
+    color: var(--fg-light);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+</style>

@@ -1,0 +1,104 @@
+---
+import { existsSync } from 'node:fs'
+
+import { SITE } from '~/config'
+import { withBasePath } from '~/utils/path'
+
+interface Props {
+  title: string
+  subtitle: string
+}
+
+const { title, subtitle } = Astro.props
+
+/* The CV goes in `public/` under this name. Until it's there the button is greyed
+   out, and it's left out of the built site so it can't be a dead link. */
+const cv = `${SITE.author.replaceAll(' ', '-')}-CV.pdf`
+const hasCv = existsSync(`public/${cv}`)
+---
+
+<header class="hero">
+  <h1 class="home-name">{title}</h1>
+  <p class="line">{subtitle}</p>
+  <div class="buttons">
+    <a class="button" href="#projects">View my projects</a>
+    {
+      hasCv ? (
+        <a class="button" href={withBasePath(`/${cv}`)} download>
+          Download CV
+        </a>
+      ) : (
+        import.meta.env.DEV && (
+          <span class="button missing" title={`Add public/${cv}`}>
+            Download CV
+          </span>
+        )
+      )
+    }
+  </div>
+</header>
+
+<style>
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    /* fills the window below the nav bar, with the name a little above the middle */
+    min-height: calc(100svh - 9rem);
+    padding-bottom: 5rem;
+
+    text-align: center;
+  }
+
+  .line {
+    margin-top: 1.5rem;
+
+    color: var(--home-text);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    text-wrap: balance;
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 2.5rem;
+  }
+
+  .button {
+    padding: 0.75rem 1.5rem;
+    border: 1px solid #8888;
+
+    color: var(--c-text);
+    font-size: 0.9375rem;
+
+    transition:
+      background-color 0.3s,
+      color 0.3s;
+  }
+
+  a.button:hover {
+    background: var(--c-text);
+    color: var(--c-bg);
+  }
+
+  :global(html:not(.dark)) .button {
+    border-color: var(--lily);
+    color: var(--link);
+  }
+
+  :global(html:not(.dark)) a.button:hover {
+    background: var(--lily);
+    color: #fff;
+  }
+
+  .missing {
+    border-style: dashed;
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+</style>

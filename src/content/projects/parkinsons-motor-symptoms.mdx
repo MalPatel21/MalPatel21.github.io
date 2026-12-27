@@ -1,0 +1,48 @@
+---
+title: Motor symptoms in Parkinson's disease
+description: 'A research poster on which movement symptoms appear together, and how they relate to age and memory and thinking.'
+order: 3
+icon: i-ph-brain-duotone
+category: Featured projects
+tags: [R, ggplot2, PCA, correlation analysis]
+minutesRead: false
+---
+
+import Poster from '~/components/project/Poster.astro'
+import ProjectLinks from '~/components/project/ProjectLinks.astro'
+import poster from '~/assets/projects/parkinsons-poster.webp'
+
+A research poster on which movement symptoms appear together, and how they relate to age and memory and thinking.
+
+Tools: R, ggplot2, PCA, correlation analysis
+
+<Poster
+  small={poster}
+  large="/reports/parkinsons-poster.png"
+  alt="Research poster on motor symptom patterns in Parkinson's disease. The main findings are listed below."
+/>
+
+## The question
+
+Parkinson's affects movement differently from person to person. I wanted to see which symptoms tend to appear together, and whether age or cognitive test scores help explain how severe they are.
+
+## The data
+
+I used the Parkinson's Progression Markers Initiative (PPMI), a long-running research study. It gave me about 30,000 movement assessments from around 4,900 people, many of them assessed more than once.
+
+## What I found
+
+- Most assessments showed mild movement symptoms.
+- Severity was only weakly linked to age and cognitive test scores.
+- Slow movement, facial expression, speech and gait tended to go together.
+- As symptoms became more severe, the amount of tremor varied more from person to person.
+
+## What I'd do next
+
+Follow the same people over time to see how their symptoms change, and account for repeat assessments and medication.
+
+<ProjectLinks
+  report="/reports/parkinsons-poster.png"
+  reportText="Open poster"
+  code="https://github.com/MalPatel21/Parkinsons_Data_Visualizations"
+/>

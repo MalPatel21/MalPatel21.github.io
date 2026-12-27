@@ -1,0 +1,181 @@
+---
+// The homepage background, kept as one element while moving between pages, so it's
+// never drawn again from the start. The homepage runs it, other pages hold it still
+// and dimmed at the same moment, and Photos hides it.
+import Fireflies from '~/components/backgrounds/Fireflies.astro'
+import NightSky from '~/components/backgrounds/NightSky.astro'
+import SpiderLilies from '~/components/backgrounds/SpiderLilies.astro'
+
+import type { SceneMode } from './scene'
+
+interface Props {
+  mode: SceneMode
+}
+
+const { mode } = Astro.props
+---
+
+<div
+  id="lily-scene"
+  data-mode={mode}
+  data-astro-transition-persist="lily-scene"
+  aria-hidden="true"
+>
+  <NightSky />
+  <div class="beside-text">
+    <SpiderLilies />
+    <Fireflies />
+  </div>
+</div>
+
+<style>
+  #lily-scene {
+    --dimmed: 0.42;
+
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+
+    pointer-events: none;
+    transition:
+      opacity 0.9s ease,
+      visibility 0s;
+  }
+
+  :global(html:not(.dark)) #lily-scene {
+    --dimmed: 0.5;
+  }
+
+  .beside-text {
+    position: fixed;
+    inset: 0;
+  }
+
+  #lily-scene[data-mode='still'] {
+    /* leaves out whatever would be behind this page's text */
+    --beside-text: linear-gradient(
+      90deg,
+      #000 calc(var(--text-left, 50%) - var(--soft, 0px)),
+      #0000 var(--text-left, 50%),
+      #0000 var(--text-right, 50%),
+      #000 calc(var(--text-right, 50%) + var(--soft, 0px))
+    );
+
+    opacity: var(--dimmed);
+  }
+
+  /* fainter where the lilies have had to shrink */
+  #lily-scene[data-mode='still'][data-small] {
+    opacity: calc(var(--dimmed) * 0.8);
+  }
+
+  #lily-scene[data-mode='still'] .beside-text {
+    mask-image: var(--beside-text);
+  }
+
+  #lily-scene[data-mode='hidden'] {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 0.4s ease,
+      visibility 0s 0.4s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #lily-scene[data-mode] {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { SCENE_CHANGE, measureText, scene } from './scene'
+
+  import type { SceneMode } from './scene'
+
+  const SOFT_EDGE = 40 // px over which things fade out beside the text
+
+  const find = () => document.getElementById('lily-scene')
+
+  const modeOf = (element: HTMLElement | null) =>
+    (element?.dataset.mode ?? 'hidden') as SceneMode
+
+  /* Tells the page where its text is */
+  const measure = () => {
+    const element = find()
+    if (!element) return
+    measureText()
+    const { textLeft, textRight } = scene
+    element.style.setProperty('--text-left', `${textLeft}px`)
+    element.style.setProperty('--text-right', `${textRight}px`)
+    element.style.setProperty(
+      '--soft',
+      `${Math.min(SOFT_EDGE, textLeft * 0.2)}px`
+    )
+  }
+
+  measure()
+
+  /* Changes that were part way through, like the stars fading in with the scrolling */
+  let paused: Animation[] = []
+  /* How far through its twinkle each star was. Moving the background to the next page
+     can shift them on slightly, or start them again in older browsers. */
+  let twinkles = new Map<Element, CSSNumberish | null>()
+
+  const within = (element: HTMLElement) =>
+    element
+      .getAnimations({ subtree: true })
+      .filter(
+        ({ effect }) =>
+          effect instanceof KeyframeEffect && effect.target !== element
+      )
+  const starOf = ({ effect }: Animation) => (effect as KeyframeEffect).target!
+
+  document.addEventListener('astro:before-swap', ({ newDocument }) => {
+    // the new page arrives without its mode, which would flash and recolour the scene
+    newDocument.documentElement.classList.toggle(
+      'dark',
+      document.documentElement.classList.contains('dark')
+    )
+    const element = find()
+    const next = newDocument.getElementById('lily-scene')
+    if (!element || !next) {
+      scene.mode = modeOf(next)
+      return
+    }
+    next.replaceChildren() // this one takes its place
+
+    const animations = within(element)
+    if (modeOf(next) !== 'live' && scene.mode === 'live') {
+      paused = animations.filter((it) => it instanceof CSSTransition)
+      for (const animation of paused) animation.pause()
+    }
+    twinkles = new Map(
+      animations
+        .filter((it) => it instanceof CSSAnimation)
+        .map((it) => [starOf(it), it.currentTime])
+    )
+    scene.mode = modeOf(next)
+  })
+
+  document.addEventListener('astro:after-swap', () => {
+    const element = find()
+    if (!element) return
+    void getComputedStyle(element).opacity // so it fades from how it was
+    element.dataset.mode = scene.mode
+    for (const animation of within(element)) {
+      if (!(animation instanceof CSSAnimation)) continue
+      const time = twinkles.get(starOf(animation))
+      if (time != null) animation.currentTime = time
+    }
+    measure()
+    if (scene.mode === 'live') {
+      for (const animation of paused) animation.play()
+      paused = []
+    }
+    document.dispatchEvent(new Event(SCENE_CHANGE))
+  })
+
+  window.addEventListener('resize', measure)
+  document.fonts.ready.then(measure)
+</script>

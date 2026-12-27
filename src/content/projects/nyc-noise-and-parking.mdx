@@ -1,0 +1,100 @@
+---
+title: NYC noise complaints and parking violations
+description: A data warehouse built from two New York City open datasets, from raw data to dashboards.
+order: 5
+icon: i-ph-buildings-duotone
+category: More projects
+tags: [Python, pandas, SQL, BigQuery, Tableau]
+mainTools: [Python, SQL, BigQuery, Tableau]
+minutesRead: false
+---
+
+import BarChart from '~/components/project/BarChart.astro'
+import ColumnChart from '~/components/project/ColumnChart.astro'
+import Pipeline from '~/components/project/Pipeline.astro'
+import ProjectLinks from '~/components/project/ProjectLinks.astro'
+
+export const sample =
+  'Approximate values from a sample of about 100,000 residential noise complaints.'
+
+A data warehouse built from two New York City open datasets, from raw data to dashboards.
+
+Tools: Python, pandas, SQL, BigQuery, Tableau<br />
+Team project, five people
+
+## The question
+
+When and where do New Yorkers complain about noise at home, and how could that be combined with parking data in one place?
+
+## The data
+
+We used two NYC Open Data sources: 311 noise complaints, and parking and camera violations. We worked with about 100,000 records from each, starting from 2022.
+
+## How it works
+
+<Pipeline
+  steps={[
+    'NYC Open Data API',
+    'Python: clean',
+    'BigQuery: star schema',
+    'Tableau: dashboards',
+  ]}
+/>
+
+We pulled the data from the city's API, cleaned it in Python and loaded it into BigQuery. We designed it as a star schema: one main table for complaints and one for violations, linked to details such as date, time and location.
+
+## My part
+
+- Extracted and cleaned the parking violations data.
+- Wrote SQL queries for the noise complaint measures.
+- Helped design the data model and write the final report.
+
+## What we found
+
+- Complaints peaked at 10pm. About a third came in between 9pm and 1am.
+- The Bronx had the most complaints in our sample, at nearly half.
+- Loud music or parties made up about two thirds of complaints.
+
+These results come from a sample and don't account for how many people live in each borough, so they don't show which borough is actually the noisiest.
+
+<ColumnChart
+  title="Noise complaints by hour"
+  unit="Hour"
+  to={10000}
+  step={5000}
+  columns={[
+    8050, 5900, 3850, 2950, 2450, 2200, 2100, 2350, 2500, 2450, 2750, 2750,
+    2750, 2700, 2650, 3000, 3200, 3800, 4400, 4900, 5750, 7000, 9700, 9450,
+  ].map((value, hour) => ({
+    label: `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`,
+    value,
+    muted: hour > 0 && hour < 21,
+    marked: hour % 6 === 0 || hour === 22,
+  }))}
+  note={sample}
+/>
+
+<BarChart
+  title="Noise complaints by borough"
+  count={{ to: 50000, step: 10000 }}
+  bars={[
+    { label: 'Bronx', value: 47200 },
+    { label: 'Brooklyn', value: 21300, muted: true },
+    { label: 'Queens', value: 14600, muted: true },
+    { label: 'Manhattan', value: 14300, muted: true },
+    { label: 'Staten Island', value: 2200, muted: true },
+  ]}
+  note={sample}
+/>
+
+## What I'd do differently
+
+Fix mismatched data formats before building the tables, compare complaints per person, and properly test whether parking problems and noise are linked. We combined the data but didn't get as far as proving a connection.
+
+{/* To show the button, delete the hideCode line */}
+
+<ProjectLinks
+  code="https://github.com/MalPatel21/NYS_Open_Data"
+  codeText="View on GitHub"
+  hideCode
+/>

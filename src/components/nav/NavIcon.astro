@@ -1,0 +1,15 @@
+---
+/* An outline icon with a solid copy over it, which touches.css fades in. */
+interface Props {
+  outline: string // icon classes
+  solid?: string
+  class?: string
+}
+
+const { outline, solid, class: className } = Astro.props
+---
+
+<span class:list={['nav-icon', className]}>
+  <span class={`icon-line ${outline}`}></span>
+  {solid && <span class={`icon-fill ${solid}`} />}
+</span>

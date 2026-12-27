@@ -1,0 +1,71 @@
+---
+title: What makes a song popular on Spotify?
+description: Can you predict a hit from how it sounds? Mostly not, and that was the interesting part.
+order: 6
+icon: i-ph-music-notes-duotone
+category: More projects
+tags: [Python, pandas, PySpark, Google Cloud, linear regression]
+mainTools: [Python, PySpark, Google Cloud, linear regression]
+minutesRead: false
+---
+
+import BarChart from '~/components/project/BarChart.astro'
+import DivergingChart from '~/components/project/DivergingChart.astro'
+import ProjectLinks from '~/components/project/ProjectLinks.astro'
+
+Can you predict a hit from how it sounds? Mostly not, and that was the interesting part.
+
+Tools: Python, pandas, PySpark, Google Cloud, linear regression
+
+## The question
+
+Spotify measures things like how energetic, danceable or acoustic a song is. I wanted to see whether those measures could predict how popular it is.
+
+## The data
+
+I used a Kaggle dataset of about 278,000 Spotify songs, with details about each track, its artists and the playlists it's on. After joining and cleaning the files, I had about 445,000 rows, because a song can appear on several playlists.
+
+## What I did
+
+- Moved the data into Google Cloud, and wrote Python code to pull the details I needed out of a large set of nested audio files.
+- Joined songs, artists, playlists and audio features into one dataset.
+- Built a linear regression model in PySpark and tested it on data it hadn't been trained on.
+- Tried scaling and encoding the features to see if that improved it.
+
+## What I found
+
+- The full model explained about 32% of the differences in popularity.
+- Most of that came from knowing how popular the artist already was. I estimate that the sound of a song explains only about 8% on its own.
+- No single audio feature had a strong link. Instrumental and acoustic songs tended to be slightly less popular, and danceable ones slightly more.
+- Scaling and encoding the features made almost no difference.
+
+<BarChart
+  title="How much of popularity can be explained"
+  bars={[
+    { label: 'Sound of the song only', value: 0.08, muted: true },
+    { label: 'Sound plus artist popularity', value: 0.32 },
+  ]}
+  note="The 8% is an estimate based on 10 audio features."
+/>
+
+<DivergingChart
+  title="How each feature relates to popularity"
+  to={0.3}
+  step={0.1}
+  bars={[
+    { label: 'Instrumental', value: -0.23 },
+    { label: 'Acoustic', value: -0.17 },
+    { label: 'Danceable', value: 0.16 },
+    { label: 'Energetic', value: 0.14 },
+    { label: 'Positive mood', value: 0.09 },
+    { label: 'Live', value: -0.04 },
+    { label: 'Tempo', value: 0.03 },
+  ]}
+  note="Correlation with popularity. 0 means no link, and 1 or -1 would be a perfect one."
+/>
+
+## What I'd do next
+
+Keep each song in only one of the training and test sets, since repeats can make results look better than they are. I'd also try a model that can pick up more complex patterns, and look separately at the many songs with a popularity of 0.
+
+<ProjectLinks code="https://github.com/MalPatel21/Spotify-Prediction" />

@@ -1,0 +1,219 @@
+---
+/*
+ * Columns side by side, for something that changes over the day. Matches BarChart.
+ * The tallest has its value written above it, pointing at any other shows its own,
+ * and screen readers get the whole list.
+ */
+interface Props {
+  title: string
+  unit: string // what each column is, such as "Hour"
+  to: number // the top of the scale
+  step: number
+  columns: {
+    label: string
+    value: number
+    muted?: boolean // grey
+    marked?: boolean // named along the bottom
+  }[]
+  note?: string
+}
+
+const { title, unit, to, step, columns, note } = Astro.props
+
+const show = (value: number) => value.toLocaleString('en-GB')
+const ticks = Array.from({ length: to / step + 1 }, (_, i) => i * step)
+const tallest = Math.max(...columns.map(({ value }) => value))
+---
+
+<figure class="column-chart">
+  <figcaption>{title}</figcaption>
+  <div class="plot" aria-hidden="true">
+    {
+      ticks.map((tick) => (
+        <div class="tick" style={`bottom: ${(tick / to) * 100}%`}>
+          <span>{show(tick)}</span>
+        </div>
+      ))
+    }
+    <div class="columns">
+      {
+        columns.map(({ label, value, muted, marked }) => (
+          <div class:list={['column', { tallest: value === tallest }]}>
+            <div
+              class:list={['bar', { muted }]}
+              style={`height: ${(value / to) * 100}%`}
+            >
+              <span class="value">
+                <span class="when">{label}: </span>
+                {show(value)}
+              </span>
+            </div>
+            {marked && <span class="label">{label}</span>}
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  <table class="sr-only">
+    <thead>
+      <tr>
+        <th scope="col">{unit}</th>
+        <th scope="col">{title}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        columns.map(({ label, value }) => (
+          <tr>
+            <th scope="row">{label}</th>
+            <td>{show(value)}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  {note && <p class="note">{note}</p>}
+</figure>
+
+<style>
+  .column-chart {
+    --accent: #961c22; /* the lilies' petals */
+    --muted: #5e5e5e;
+
+    position: relative;
+
+    margin: 2.5rem 0;
+
+    color: var(--fg);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  :global(html:not(.dark)) .column-chart {
+    --accent: var(--lily);
+    --muted: #7b8394;
+  }
+
+  .column-chart figcaption {
+    margin: 0 0 2rem;
+
+    color: var(--fg-deeper);
+    font-size: 1rem;
+    text-align: left;
+  }
+
+  .plot {
+    position: relative;
+
+    height: 11rem;
+    margin: 0 0 1.75rem 3rem;
+  }
+
+  .tick {
+    position: absolute;
+    right: 0;
+    left: 0;
+
+    border-top: 1px solid #8883;
+  }
+
+  .tick span {
+    position: absolute;
+    right: calc(100% + 0.5rem);
+
+    color: var(--fg-light);
+    font-size: 0.75rem;
+
+    transform: translateY(-50%);
+  }
+
+  .columns {
+    position: absolute;
+    inset: 0;
+
+    display: flex;
+  }
+
+  /* the whole height responds to the mouse, not only the bar */
+  .column {
+    position: relative;
+
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .bar {
+    position: relative;
+
+    width: 72%;
+    border-radius: 3px 3px 0 0;
+
+    background: var(--accent);
+
+    print-color-adjust: exact;
+  }
+
+  .bar.muted {
+    background: var(--muted);
+  }
+
+  .value {
+    position: absolute;
+    bottom: calc(100% + 0.25rem);
+    left: 50%;
+    z-index: 1;
+
+    padding: 0 0.3rem;
+
+    color: var(--fg-deeper);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    opacity: 0;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .when {
+    display: none;
+  }
+
+  .tallest .value,
+  .column:hover .value {
+    opacity: 1;
+  }
+
+  .column:hover .value {
+    background: var(--c-bg);
+  }
+
+  .column:hover .when {
+    display: inline;
+  }
+
+  /* one value at a time */
+  .columns:hover .tallest:not(:hover) .value {
+    opacity: 0;
+  }
+
+  .label {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 50%;
+
+    color: var(--fg-light);
+    font-size: 0.75rem;
+
+    transform: translateX(-50%);
+  }
+
+  .column-chart .note {
+    margin: 0.75rem 0 0;
+
+    color: var(--fg-light);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+</style>

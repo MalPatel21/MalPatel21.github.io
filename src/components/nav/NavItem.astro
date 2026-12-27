@@ -1,0 +1,128 @@
+---
+import Link from '~/components/base/Link.astro'
+import NavIcon from '~/components/nav/NavIcon.astro'
+import NavText from '~/components/nav/NavText.astro'
+import { resolvePath } from '~/utils/path'
+
+import type { InternalNav, SocialLink } from '~/types'
+
+type Props =
+  | {
+      type: 'internal'
+      item: InternalNav
+      mergeOnMobile: boolean
+      mobileItemType?: 'text' | 'icon'
+    }
+  | {
+      type: 'social'
+      item: SocialLink
+      mergeOnMobile: boolean
+      mobileItemType?: 'text' | 'icon'
+    }
+
+const { type, item, mergeOnMobile, mobileItemType } = Astro.props
+
+const href = type == 'internal' ? resolvePath(item.path) : item.link
+const rel = type === 'internal' ? undefined : 'me'
+const external = type === 'internal' ? false : true
+const solid = 'iconSolid' in item ? item.iconSolid : undefined
+const ariaCurrent =
+  type === 'internal'
+    ? Astro.url.pathname === resolvePath(item.path)
+      ? 'page'
+      : false
+    : undefined
+---
+
+{
+  mergeOnMobile ? (
+    mobileItemType ? (
+      mobileItemType === 'text' ? (
+        (item.displayMode === 'alwaysText' ||
+          item.displayMode === 'iconToTextOnMobile') && (
+          <li class="block py-3 border-b b-[var(--c-scrollbar)] leading-6">
+            <Link
+              class="nav-link block"
+              href={href}
+              title={item.title}
+              rel={rel}
+              external={external}
+              aria-current={ariaCurrent}
+            >
+              <NavText text={item.text} />
+            </Link>
+          </li>
+        )
+      ) : (
+        (item.displayMode === 'alwaysIcon' ||
+          item.displayMode === 'textToIconOnMobile') && (
+          <Link
+            class="nav-link block"
+            href={href}
+            title={item.title}
+            rel={rel}
+            external={external}
+            aria-current={ariaCurrent}
+          >
+            <NavIcon outline={item.icon} solid={solid} />
+          </Link>
+        )
+      )
+    ) : (
+      <Link
+        class="nav-link lt-md:hidden"
+        href={href}
+        title={item.title}
+        rel={rel}
+        external={external}
+        aria-current={ariaCurrent}
+      >
+        {(item.displayMode === 'alwaysIcon' ||
+          item.displayMode === 'iconHiddenOnMobile' ||
+          item.displayMode === 'iconToTextOnMobile') && (
+          <NavIcon outline={item.icon} solid={solid} />
+        )}
+        {(item.displayMode === 'alwaysText' ||
+          item.displayMode === 'textHiddenOnMobile' ||
+          item.displayMode === 'textToIconOnMobile') && (
+          <NavText text={item.text} />
+        )}
+      </Link>
+    )
+  ) : (
+    <Link
+      class={`${
+        item.displayMode === 'iconHiddenOnMobile' ||
+        item.displayMode === 'textHiddenOnMobile'
+          ? 'lt-md:hidden'
+          : ''
+      } nav-link`}
+      href={href}
+      title={item.title}
+      rel={rel}
+      external={external}
+      aria-current={ariaCurrent}
+    >
+      {(item.displayMode === 'alwaysText' ||
+        item.displayMode === 'textHiddenOnMobile') && (
+        <NavText text={item.text} />
+      )}
+      {(item.displayMode === 'alwaysIcon' ||
+        item.displayMode === 'iconHiddenOnMobile') && (
+        <NavIcon outline={item.icon} solid={solid} />
+      )}
+      {item.displayMode === 'textToIconOnMobile' && (
+        <>
+          <NavText class="lt-md:hidden" text={item.text} />
+          <NavIcon class="md:hidden" outline={item.icon} solid={solid} />
+        </>
+      )}
+      {item.displayMode === 'iconToTextOnMobile' && (
+        <>
+          <NavText class="md:hidden" text={item.text} />
+          <NavIcon class="lt-md:hidden" outline={item.icon} solid={solid} />
+        </>
+      )}
+    </Link>
+  )
+}

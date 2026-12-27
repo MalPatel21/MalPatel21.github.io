@@ -1,0 +1,9 @@
+- **Photography.** I'm fairly new to it and learning as I go. Some of my favourite shots so far are on the [Photos](../photos/) page.
+- **Chess.** I played in tournaments when I was younger, and I still enjoy a game. I was a regional women's runner-up in 2013.
+- **Bouldering.** An occasional climber, but a keen one.
+- **Running.** I used to sprint competitively. These days, I'm more into long-distance running.
+- **Music.** Mostly EDM and house, ideally at a festival.
+- **Films and video games.** I enjoy both.
+- **Japanese.** I'm teaching myself, one step at a time.
+- **Travel and reading.** Always happy to have a trip or a book on the go.
+- **Dogs.** Big dog person. If you have one, I'd like to meet it.

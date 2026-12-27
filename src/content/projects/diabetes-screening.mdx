@@ -1,0 +1,69 @@
+---
+title: Predicting diabetes from routine health data
+description: 'Can routine health data flag people who may have diabetes, and do the models work as well on data collected during the COVID era?'
+order: 2
+icon: i-ph-drop-duotone
+category: Featured projects
+tags: [Python, pandas, scikit-learn]
+minutesRead: false
+---
+
+import BarChart from '~/components/project/BarChart.astro'
+import ProjectLinks from '~/components/project/ProjectLinks.astro'
+import ResultsTable from '~/components/project/ResultsTable.astro'
+
+Can routine health data flag people who may have diabetes, and do the models work as well on data collected during the COVID era?
+
+Tools: Python, pandas, scikit-learn
+
+## The question
+
+Diabetes often goes unnoticed early on. I wanted to see whether body measurements, blood pressure, demographics and standard blood tests could help identify it, and whether results changed after COVID.
+
+## The data
+
+I used NHANES, a large US health survey, from 2017 to 2023. After cleaning, I had 16,452 people. About 1 in 9 had diabetes, based on a blood sugar test called HbA1c. I left HbA1c out of the models so they couldn't see the answer.
+
+## What I did
+
+- Combined, cleaned and prepared data from two survey periods, and created features such as waist-to-height ratio and average blood pressure.
+- Compared logistic regression with a support vector machine (SVM).
+- Set the models to favour catching cases, because missing someone with diabetes is worse than a false alarm.
+- Repeated everything over five random splits, so the results didn't depend on one lucky split.
+
+## What I found
+
+- Both models caught about 82 to 84% of people with diabetes.
+- The trade-off was false alarms: only about 27 to 28% of the people they flagged actually had it.
+- The two models performed almost the same (ROC-AUC of about 0.85), so I'd choose logistic regression because it's easier to explain.
+- Overall accuracy held up on COVID-era data. F1, which balances missed cases and false alarms, dipped slightly from 0.42 to 0.40.
+
+<BarChart
+  title="Logistic regression results"
+  bars={[
+    { label: 'People with diabetes the model caught', value: 0.84 },
+    {
+      label: 'Flagged people who actually had diabetes',
+      value: 0.27,
+      muted: true,
+    },
+  ]}
+/>
+
+<ResultsTable
+  head={['Logistic regression', 'Before COVID', 'During COVID']}
+  rows={[
+    ['ROC-AUC', '0.843', '0.853'],
+    ['F1', '0.423', '0.404'],
+  ]}
+  note="ROC-AUC shows how well the model separates people with and without diabetes. F1 balances missed cases and false alarms. Both run from 0 to 1, and higher is better."
+/>
+
+## What I'd do next
+
+Test the models on a different dataset, check they work equally well across age, sex and ethnicity, and use NHANES survey weights so the results better reflect the US population.
+
+<ProjectLinks
+  report="/reports/diabetes-report.pdf"
+  code="https://github.com/MalPatel21/NHANES-Diabetes-ML-Evaluation"
+/>

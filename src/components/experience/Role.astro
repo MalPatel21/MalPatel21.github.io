@@ -1,0 +1,55 @@
+---
+/* One job or activity: the role, then where and when it was, then what it involved. */
+interface Props {
+  role: string
+  org: string
+  dates?: string
+}
+
+const { role, org, dates } = Astro.props
+---
+
+<section class="role">
+  <h3>{role}</h3>
+  <p class="details">
+    <span>{org}</span>
+    {dates && <span>{dates}</span>}
+  </p>
+  <slot />
+</section>
+
+<style>
+  .role {
+    padding: 1.75rem 0;
+  }
+
+  .role + :global(.role) {
+    border-top: 1px solid #8884;
+  }
+
+  .role h3 {
+    margin: 0;
+  }
+
+  .role .details {
+    display: flex;
+    justify-content: space-between;
+    gap: 0 2rem;
+    margin: 0.35rem 0 0;
+
+    color: var(--fg-light);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+
+  .role > :global(:last-child) {
+    margin-bottom: 0;
+  }
+
+  /* the dates under the organisation */
+  @media (max-width: 639px) {
+    .role .details {
+      flex-direction: column;
+    }
+  }
+</style>

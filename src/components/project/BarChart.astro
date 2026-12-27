@@ -1,0 +1,159 @@
+---
+/*
+ * A small bar chart in the lilies' colour: deep red in dark mode, blue in light. Bars
+ * can be a quiet grey instead. Every bar has its name and value written beside it, so
+ * it reads without the colour.
+ */
+interface Props {
+  title: string
+  bars: {
+    heading?: string // starts a new set of bars
+    label: string
+    value: number // 0 to 1, shown as a percentage, unless they're counts
+    muted?: boolean // grey
+  }[]
+  count?: { to: number; step: number } // for counts: where the scale ends
+  note?: string // small text underneath
+}
+
+const { title, bars, count, note } = Astro.props
+
+const percent = (value: number) => `${Math.round(value * 100)}%`
+const place = (value: number) =>
+  count ? `${(value / count.to) * 100}%` : percent(value)
+const show = (value: number) =>
+  count ? value.toLocaleString('en-GB') : percent(value)
+const ticks = count
+  ? Array.from({ length: count.to / count.step + 1 }, (_, i) => i * count.step)
+  : [0, 0.25, 0.5, 0.75, 1]
+---
+
+<figure class="chart">
+  <figcaption>{title}</figcaption>
+  {
+    bars.map(({ heading, label, value, muted }) => (
+      <div class="row">
+        {heading && <div class="heading">{heading}</div>}
+        <div class="label">{label}</div>
+        <div class="plot">
+          <div
+            class:list={['bar', { muted }]}
+            style={`width: ${place(value)}`}
+          />
+          <div class="value" style={`left: ${place(value)}`}>
+            {show(value)}
+          </div>
+        </div>
+      </div>
+    ))
+  }
+  <div class="scale" aria-hidden="true">
+    {
+      ticks.map((tick) => (
+        <span style={`left: ${place(tick)}`}>{show(tick)}</span>
+      ))
+    }
+  </div>
+  {note && <p class="note">{note}</p>}
+</figure>
+
+<style>
+  .chart {
+    --accent: #961c22; /* the lilies' petals */
+    --muted: #5e5e5e;
+    --value-room: 3.75rem; /* right of the scale, for the longest bar's value */
+
+    margin: 2.5rem 0;
+
+    color: var(--fg);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  :global(html:not(.dark)) .chart {
+    --accent: var(--lily);
+    --muted: #7b8394;
+  }
+
+  .chart figcaption {
+    margin: 0 0 1.25rem;
+
+    color: var(--fg-deeper);
+    font-size: 1rem;
+    text-align: left;
+  }
+
+  .row + .row {
+    margin-top: 0.75rem;
+  }
+
+  .row + .row:has(.heading) {
+    margin-top: 1.5rem;
+  }
+
+  .heading {
+    margin-bottom: 0.4rem;
+
+    color: var(--fg-deep);
+    font-weight: 500;
+  }
+
+  .plot {
+    position: relative;
+
+    height: 0.8rem;
+    margin: 0.25rem var(--value-room) 0 0;
+  }
+
+  .bar {
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+
+    background: var(--accent);
+
+    print-color-adjust: exact;
+  }
+
+  .bar.muted {
+    background: var(--muted);
+  }
+
+  .value {
+    position: absolute;
+    top: 50%;
+
+    margin-left: 0.5rem;
+
+    color: var(--fg-deeper);
+    font-variant-numeric: tabular-nums;
+
+    transform: translateY(-50%);
+  }
+
+  .scale {
+    position: relative;
+
+    height: 1.25rem;
+    margin: 0.5rem var(--value-room) 0 0;
+
+    color: var(--fg-light);
+    font-size: 0.75rem;
+  }
+
+  .scale span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+
+  .scale span:first-child {
+    transform: none;
+  }
+
+  .chart .note {
+    margin: 0.75rem 0 0;
+
+    color: var(--fg-light);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+</style>

@@ -1,0 +1,21 @@
+---
+title: Photos
+description: Photos I've taken
+bgType: false
+ogImage: true
+---
+
+import BaseLayout from '~/layouts/BaseLayout.astro'
+import StandardLayout from '~/layouts/StandardLayout.astro'
+import PhotoGrid from '~/components/photos/PhotoGrid.astro'
+
+<BaseLayout
+  title={frontmatter.title}
+  description={frontmatter.description}
+  bgType={frontmatter.bgType}
+  ogImage={frontmatter.ogImage}
+>
+  <StandardLayout title={frontmatter.title} isCentered={true}>
+    <PhotoGrid />
+  </StandardLayout>
+</BaseLayout>

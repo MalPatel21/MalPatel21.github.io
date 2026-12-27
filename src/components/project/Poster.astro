@@ -1,0 +1,434 @@
+---
+/*
+ * A poster across the text column. Clicking it, or its button, opens the large copy
+ * over the whole window, to zoom into and move around. The large copy isn't
+ * downloaded until then.
+ */
+import { Image } from 'astro:assets'
+
+import { withBasePath } from '~/utils/path'
+
+import type { ImageMetadata } from 'astro'
+
+interface Props {
+  small: ImageMetadata
+  large: string // its address on the site
+  alt: string
+}
+
+const { small, large, alt } = Astro.props
+---
+
+<project-poster>
+  <button type="button" class="picture" data-open aria-haspopup="dialog">
+    <Image
+      src={small}
+      {alt}
+      class="no-zoom"
+      widths={[656, 984, 1312]}
+      sizes="(max-width: 712px) calc(100vw - 56px), 656px"
+      loading="eager"
+    />
+  </button>
+  <button type="button" class="open" data-open aria-haspopup="dialog">
+    <span u-i-ri-fullscreen-line aria-hidden="true"></span>
+    View full screen
+  </button>
+
+  <dialog aria-label="Poster, full screen">
+    <div class="stage">
+      <img
+        class="no-zoom"
+        data-src={withBasePath(large)}
+        data-width={small.width}
+        data-height={small.height}
+        {alt}
+        draggable="false"
+      />
+    </div>
+    <div class="controls">
+      <button
+        type="button"
+        data-zoom="out"
+        aria-label="Zoom out"
+        title="Zoom out"
+      >
+        <span u-i-ri-zoom-out-line aria-hidden="true"></span>
+      </button>
+      <button type="button" data-zoom="in" aria-label="Zoom in" title="Zoom in">
+        <span u-i-ri-zoom-in-line aria-hidden="true"></span>
+      </button>
+      <button
+        type="button"
+        data-zoom="fit"
+        aria-label="Fit to screen"
+        title="Fit to screen"
+      >
+        <span u-i-ri-aspect-ratio-line aria-hidden="true"></span>
+      </button>
+      <button type="button" data-close aria-label="Close" title="Close">
+        <span u-i-ri-close-line aria-hidden="true"></span>
+      </button>
+    </div>
+  </dialog>
+</project-poster>
+
+<style>
+  project-poster {
+    display: block;
+    margin: 2.5rem 0;
+  }
+
+  .picture {
+    display: block;
+    width: 100%;
+    border: 1px solid #8886;
+
+    cursor: zoom-in;
+  }
+
+  .picture img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .open {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.1rem;
+    border: 1px solid #8888;
+    margin-top: 1rem;
+
+    color: var(--c-text);
+    font-size: 0.875rem;
+
+    transition:
+      background-color 0.3s,
+      color 0.3s;
+  }
+
+  .open:hover {
+    background: var(--c-text);
+    color: var(--c-bg);
+  }
+
+  :global(html:not(.dark)) .open {
+    border-color: var(--lily);
+    color: var(--link);
+  }
+
+  :global(html:not(.dark)) .open:hover {
+    background: var(--lily);
+    color: #fff;
+  }
+
+  dialog {
+    position: fixed;
+    inset: 0;
+
+    overflow: hidden;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    margin: 0;
+
+    background: #050505;
+    color: #fff;
+  }
+
+  .stage {
+    position: absolute;
+    inset: 0;
+
+    overflow: hidden;
+
+    cursor: zoom-in;
+    touch-action: none; /* pinching zooms the poster, not the page */
+    user-select: none;
+  }
+
+  .stage.zoomed {
+    cursor: grab;
+  }
+
+  .stage.zoomed:active {
+    cursor: grabbing;
+  }
+
+  .stage img {
+    position: absolute;
+    top: 0;
+    left: 0;
+
+    max-width: none;
+    margin: 0;
+    border-radius: 0;
+
+    transform-origin: 0 0;
+  }
+
+  .controls {
+    position: absolute;
+    top: max(0.75rem, env(safe-area-inset-top));
+    right: max(0.75rem, env(safe-area-inset-right));
+
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .controls button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid #fff5;
+    border-radius: 50%;
+
+    background: #000c;
+    color: #fff;
+    font-size: 1.25rem;
+  }
+
+  .controls button:hover {
+    background: #333;
+  }
+
+  .controls button:focus-visible {
+    box-shadow:
+      0 0 0 2px #000,
+      0 0 0 4px #fff;
+  }
+</style>
+
+<script>
+  import { lockScroll, unlockScroll } from '~/utils/misc'
+
+  const STEP = 1.5 // each press of a zoom button
+  const MOVES_BY = 80 // px for each arrow key
+  const SHARPEST = 1.5 // the most it zooms, against the picture's real size
+
+  const { min, max, hypot } = Math
+  const clamp = (n: number, low: number, high: number) => max(low, min(high, n))
+
+  interface Point {
+    x: number
+    y: number
+  }
+
+  class ProjectPosterElement extends HTMLElement {
+    listeners: AbortController | null = null
+
+    connectedCallback() {
+      if (this.listeners) return
+      this.listeners = new AbortController()
+      const { signal } = this.listeners
+      const dialog = this.querySelector('dialog')!
+      const stage = this.querySelector<HTMLElement>('.stage')!
+      const picture = stage.querySelector('img')!
+      const small = this.querySelector<HTMLImageElement>('.picture img')!
+      const shape =
+        Number(picture.dataset.width) / Number(picture.dataset.height)
+
+      let zoom = 1 // 1 fits the screen
+      let x = 0 // its top left corner
+      let y = 0
+      let width = 0 // when it fits the screen
+      let height = 0
+      let returnTo = 0 // where the page was scrolled to
+
+      const mostZoom = () =>
+        max(4, ((picture.naturalWidth || 2246) * SHARPEST) / (width || 1))
+
+      /* Keeps it on the screen, and in the middle where it's smaller than that */
+      const show = () => {
+        const keep = (at: number, size: number, room: number) =>
+          size <= room ? (room - size) / 2 : clamp(at, room - size, 0)
+        x = keep(x, width * zoom, stage.clientWidth)
+        y = keep(y, height * zoom, stage.clientHeight)
+        picture.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
+        stage.classList.toggle('zoomed', zoom > 1)
+      }
+
+      const fit = () => {
+        width = min(stage.clientWidth, stage.clientHeight * shape)
+        height = width / shape
+        picture.style.width = `${width}px`
+        picture.style.height = `${height}px`
+        zoom = 1
+        show()
+      }
+
+      /* Zooms while keeping the same part of the poster under a point */
+      const zoomTo = (wanted: number, at?: Point) => {
+        const { x: atX, y: atY } = at ?? {
+          x: stage.clientWidth / 2,
+          y: stage.clientHeight / 2,
+        }
+        const next = clamp(wanted, 1, mostZoom())
+        x = atX - ((atX - x) * next) / zoom
+        y = atY - ((atY - y) * next) / zoom
+        zoom = next
+        show()
+      }
+
+      const move = (byX: number, byY: number) => {
+        x += byX
+        y += byY
+        show()
+      }
+
+      const open = () => {
+        returnTo = window.scrollY
+        if (!picture.getAttribute('src')) {
+          // the copy that's already here, until the large one arrives
+          picture.src = small.currentSrc || small.src
+          const large = new Image()
+          large.onload = () => (picture.src = large.src)
+          large.src = picture.dataset.src!
+        }
+        lockScroll()
+        dialog.showModal()
+        dialog.querySelector<HTMLElement>('[data-close]')?.focus()
+        fit()
+      }
+
+      for (const button of this.querySelectorAll('[data-open]'))
+        button.addEventListener('click', open, { signal })
+      dialog
+        .querySelector('[data-close]')!
+        .addEventListener('click', () => dialog.close(), { signal })
+      // however it was closed, the Escape key included
+      dialog.addEventListener(
+        'close',
+        () => {
+          pointers.clear()
+          unlockScroll()
+          window.scrollTo({ top: returnTo, behavior: 'instant' })
+        },
+        { signal }
+      )
+      for (const button of dialog.querySelectorAll<HTMLElement>('[data-zoom]'))
+        button.addEventListener(
+          'click',
+          () => {
+            const { zoom: way } = button.dataset
+            if (way === 'fit') fit()
+            else zoomTo(way === 'in' ? zoom * STEP : zoom / STEP)
+          },
+          { signal }
+        )
+
+      dialog.addEventListener(
+        'keydown',
+        (event) => {
+          event.stopPropagation() // the page underneath stays put
+          if (event.ctrlKey || event.metaKey || event.altKey) return
+          const actions: Record<string, () => void> = {
+            '+': () => zoomTo(zoom * STEP),
+            '=': () => zoomTo(zoom * STEP),
+            '-': () => zoomTo(zoom / STEP),
+            '0': fit,
+            'ArrowLeft': () => move(MOVES_BY, 0),
+            'ArrowRight': () => move(-MOVES_BY, 0),
+            'ArrowUp': () => move(0, MOVES_BY),
+            'ArrowDown': () => move(0, -MOVES_BY),
+          }
+          if (!(event.key in actions)) return
+          event.preventDefault()
+          actions[event.key]()
+        },
+        { signal }
+      )
+
+      stage.addEventListener(
+        'wheel',
+        (event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          const lines = event.deltaMode === 1 ? 16 : 1
+          // a trackpad pinch arrives as small steps with Ctrl held
+          const speed = event.ctrlKey ? 0.01 : 0.002
+          zoomTo(zoom * Math.exp(-event.deltaY * lines * speed), {
+            x: event.clientX,
+            y: event.clientY,
+          })
+        },
+        { signal, passive: false }
+      )
+
+      // or the browser takes a quick swipe for scrolling, and ignores the next tap
+      stage.addEventListener('touchstart', (event) => event.preventDefault(), {
+        signal,
+        passive: false,
+      })
+
+      /* One finger or the mouse moves it, two fingers zoom */
+      const pointers = new Map<number, Point>()
+      let moved = 0 // px since the first one went down
+      let pinched = false
+      const middle = () => {
+        const [a, b = a] = [...pointers.values()]
+        return {
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2,
+          apart: hypot(a.x - b.x, a.y - b.y),
+        }
+      }
+      stage.addEventListener(
+        'pointerdown',
+        (event) => {
+          if (event.button) return
+          if (!pointers.size) {
+            moved = 0
+            pinched = false
+          }
+          stage.setPointerCapture(event.pointerId)
+          pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+          if (pointers.size > 1) pinched = true
+        },
+        { signal }
+      )
+      stage.addEventListener(
+        'pointermove',
+        (event) => {
+          if (!pointers.has(event.pointerId) || pointers.size > 2) return
+          const from = middle()
+          pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+          const to = middle()
+          moved += hypot(to.x - from.x, to.y - from.y)
+          move(to.x - from.x, to.y - from.y)
+          if (from.apart && to.apart) zoomTo((zoom * to.apart) / from.apart, to)
+        },
+        { signal }
+      )
+      const lift = (event: PointerEvent) => {
+        const wasDown = pointers.delete(event.pointerId)
+        if (!wasDown || event.type !== 'pointerup') return
+        // a click or tap that didn't drag zooms in there, or back out
+        if (pointers.size || pinched || moved > 6) return
+        if (zoom > 1) fit()
+        else zoomTo(3, { x: event.clientX, y: event.clientY })
+      }
+      stage.addEventListener('pointerup', lift, { signal })
+      stage.addEventListener('pointercancel', lift, { signal })
+
+      window.addEventListener('resize', () => dialog.open && fit(), { signal })
+    }
+
+    disconnectedCallback() {
+      // left the page with it still open, by the Back button
+      if (this.querySelector('dialog')?.open) unlockScroll()
+      this.listeners?.abort()
+      this.listeners = null
+    }
+  }
+
+  customElements.define('project-poster', ProjectPosterElement)
+</script>

@@ -1,0 +1,70 @@
+---
+title: Gene mutations and survival in breast cancer
+description: 'How do mutations in two genes, TP53 and PIK3CA, differ between two common types of breast cancer, and are they linked to survival?'
+order: 1
+icon: i-ph-dna-duotone
+category: Featured projects
+tags: [R, limma, maftools, survival analysis]
+minutesRead: false
+---
+
+import BarChart from '~/components/project/BarChart.astro'
+import ProjectLinks from '~/components/project/ProjectLinks.astro'
+
+How do mutations in two genes, TP53 and PIK3CA, differ between two common types of breast cancer, and are they linked to survival?
+
+Tools: R, limma, maftools, survival analysis
+
+## The question
+
+Luminal A and Luminal B are both common types of breast cancer, but Luminal B tends to be more aggressive. I wanted to see whether mutations could help explain differences in how long patients live.
+
+## The data
+
+I used METABRIC, a large breast cancer study. After cleaning, I had 1,157 patients: 690 with Luminal A and 467 with Luminal B. I combined their clinical records with gene activity and mutation data.
+
+## What I did
+
+- Compared the activity of about 20,000 genes between the two types.
+- Compared how often each gene was mutated.
+- Plotted survival over time for each group, then used Cox regression to account for cancer type and treatment.
+
+## What I found
+
+- TP53 mutations were about twice as common in Luminal B, while PIK3CA mutations were more common in Luminal A.
+- Patients with a TP53 mutation had about a 27% higher risk of death at any given time, after accounting for cancer type and treatment.
+- Patients with Luminal B and a TP53 mutation had the poorest survival. About 41% were alive after 10 years, compared with 54% of Luminal B patients without it.
+- PIK3CA mutations weren't clearly linked to survival.
+
+These are patterns in past data, so they don't prove that the mutations caused the difference.
+
+<BarChart
+  title="Patients with each mutation"
+  bars={[
+    { heading: 'TP53', label: 'Luminal A', value: 0.12, muted: true },
+    { label: 'Luminal B', value: 0.25 },
+    { heading: 'PIK3CA', label: 'Luminal A', value: 0.59, muted: true },
+    { label: 'Luminal B', value: 0.36 },
+  ]}
+  note="Of the 1,105 patients in the mutation analysis."
+/>
+
+<BarChart
+  title="Alive after 10 years"
+  bars={[
+    { label: 'Luminal A without TP53 mutation', value: 0.7, muted: true },
+    { label: 'Luminal A with TP53 mutation', value: 0.61, muted: true },
+    { label: 'Luminal B without TP53 mutation', value: 0.54, muted: true },
+    { label: 'Luminal B with TP53 mutation', value: 0.41 },
+  ]}
+  note="Estimated from survival curves. Includes deaths from any cause."
+/>
+
+## What I'd do next
+
+Add age to the model, test whether TP53 matters more in one cancer type than the other, and check the results in a more diverse group of patients.
+
+<ProjectLinks
+  report="/reports/breast-cancer-report.html"
+  code="https://github.com/MalPatel21/TP53_PIK3CA_Breast_Cancer_Analysis"
+/>

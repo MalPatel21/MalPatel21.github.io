@@ -1,0 +1,526 @@
+---
+// Fireflies low in the grass, only at the very bottom of the homepage. They fade away
+// on scrolling back up. Each drifts slowly by itself and glows now and then, with two
+// or three lit at a time, and they keep to either side of the text. Dark mode only.
+---
+
+<bg-fireflies
+  class="z--1 fixed bottom-0 left-0 right-0 pointer-events-none print:hidden"
+  aria-hidden="true"
+>
+  <canvas class="block"></canvas>
+</bg-fireflies>
+
+<style>
+  bg-fireflies {
+    opacity: 0;
+    transition: opacity 0.7s ease-out;
+  }
+
+  :global(html:not(.dark)) bg-fireflies {
+    display: none;
+  }
+
+  bg-fireflies.out {
+    opacity: 1;
+    transition-duration: 1.8s;
+  }
+</style>
+
+<script>
+  import {
+    SCENE_CHANGE,
+    SCENE_SHRINK,
+    drawShrunk,
+    homeColumn,
+    scene,
+  } from './scene'
+
+  /* How many, and how many may be lit at once */
+  const FIREFLIES = 9
+  const LIT = { least: 2, most: 3 }
+  const ON_PHONES = { fireflies: 6, least: 1, most: 2 }
+
+  /* Look: muted yellow-green, with a warmer middle */
+  const MIDDLE = '224 214 146'
+  const HALO = '164 172 82'
+  const LIGHT_ON_PLANTS = 0.34 // on grass and lilies right beside a glow
+
+  /* Glow, in seconds */
+  const FADES_IN = 0.5
+  const GLOWS = [0.2, 0.5]
+  const FADES_OUT = [1, 2]
+  const STAYS_DARK = [3, 6.5] // up to 8 if it has to wait its turn
+  const APART = [0.35, 1] // between one lighting up and the next
+
+  /* Flight: px a second, and seconds */
+  const SPEED = [6, 13]
+  const FLIES_FOR = [5, 13]
+  const HOVERS_FOR = [1.5, 4]
+  const TURNING = 1.9 // how gradually it changes course
+
+  /* Place, in px */
+  const HEIGHT = 380 // of the canvas
+  const LOW = [22, 165] // how far above the bottom of the window they live
+  const HIGH = [210, 300] // where one sometimes wanders
+  const TEXT_GAP = 14
+  const PHONE_BELOW = 60 // margins narrower than this get the phone version
+
+  const NEAR_BOTTOM = 60 // how close to the bottom of the page counts, in px
+
+  const { sin, min, max, exp, random } = Math
+  const between = ([low, high]: number[]) => low + random() * (high - low)
+  const clamp = (n: number, low: number, high: number) => max(low, min(high, n))
+  const smooth = (t: number) => {
+    const c = clamp(t, 0, 1)
+    return c * c * (3 - 2 * c)
+  }
+
+  interface Firefly {
+    left: boolean // which side it lives on
+    inwards: number // px from that edge of the window
+    up: number // px from the bottom
+    speedIn: number
+    speedUp: number
+    home: number // the height it keeps to
+    speed: number
+    way: number // 1 is towards the text, -1 is away
+    hovering: boolean
+    changesIn: number // seconds until it next hovers or moves on
+    near: number // 0 is far away, 1 is close to us
+    phase: number
+    clock: number // its own time, so no two move alike
+    pace: number
+    darkFor: number // seconds since it last glowed
+    waits: number // how long it means to stay dark
+    age: number // seconds into its glow, or -1 while dark
+    holds: number
+    fades: number
+    glow: number // 0 to 1
+  }
+
+  class BgFirefliesElement extends HTMLElement {
+    flies: Firefly[] = []
+    rafId = 0
+    stopTimer = 0
+    cleanup: AbortController | null = null
+    themeWatcher: MutationObserver | null = null
+
+    connectedCallback() {
+      if (this.cleanup) return // only moved to another page
+      const canvas = this.querySelector('canvas')!
+      const ctx = canvas.getContext('2d')!
+      const light = document.createElement('canvas')
+      const lightCtx = light.getContext('2d')!
+      const plants = document.querySelector<HTMLCanvasElement>(
+        'bg-spider-lilies canvas'
+      )
+      const reducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      )
+
+      let width = 0
+      let dpr = 1
+      let room = 0 // how far in from each edge they may go
+      let fadeOver = 0 // how gradually they fade out before that
+      let phone = false
+      let plantsOpacity = 1
+      let nextIn = 0 // seconds until another may light up
+      let strayIn = 0 // seconds until one goes up high, or comes back
+      let last = 0
+
+      const measure = () => {
+        const wide = document.documentElement.clientWidth
+        const { left } = homeColumn()
+        phone = left < PHONE_BELOW
+        // on phones only the footer is down there, and it's narrower
+        const footer = [...document.querySelectorAll('body > footer span')].map(
+          (span) => span.getBoundingClientRect()
+        )
+        const textLeft = phone
+          ? min(
+              wide / 2,
+              ...footer.filter((box) => box.width).map((box) => box.left)
+            )
+          : left
+        room = max(20, textLeft - TEXT_GAP)
+        fadeOver = min(90, room * 0.4)
+        if (plants)
+          plantsOpacity = Number(
+            getComputedStyle(plants.parentElement!).opacity
+          )
+        dpr = min(window.devicePixelRatio || 1, 2)
+        canvas.width = wide * dpr
+        canvas.height = HEIGHT * dpr
+        canvas.style.width = `${wide}px`
+        canvas.style.height = `${HEIGHT}px`
+        if (wide !== width) scatter()
+        width = wide
+      }
+
+      const scatter = () => {
+        const count = phone ? ON_PHONES.fireflies : FIREFLIES
+        const lows = phone ? [18, 100] : LOW
+        this.flies = Array.from({ length: count }, (_, i) => {
+          const home = between(lows)
+          return {
+            left: i % 2 === 0,
+            // spread out along its side to begin with
+            inwards:
+              room *
+              (0.08 + (0.74 * (Math.floor(i / 2) + random())) / (count / 2)),
+            up: home,
+            speedIn: 0,
+            speedUp: 0,
+            home,
+            speed: between(SPEED),
+            way: random() < 0.5 ? 1 : -1,
+            hovering: false,
+            changesIn: between(FLIES_FOR),
+            // a few close ones, the rest small and faint
+            near: i % 3 === 1 ? 0.65 + random() * 0.35 : random() * 0.35,
+            phase: random() * 100,
+            clock: 0,
+            pace: 0.8 + random() * 0.45,
+            darkFor: random() * STAYS_DARK[1],
+            waits: between(STAYS_DARK),
+            age: -1,
+            holds: 0,
+            fades: 0,
+            glow: 0,
+          }
+        })
+        nextIn = 0.4
+        strayIn = between([12, 25])
+      }
+
+      /* Slowly side to side in uneven curves, stopping to hover now and then */
+      const fly = (it: Firefly, seconds: number) => {
+        it.clock += seconds * it.pace
+        it.changesIn -= seconds
+        if (it.changesIn < 0) {
+          it.hovering = !it.hovering
+          it.changesIn = between(it.hovering ? HOVERS_FOR : FLIES_FOR)
+          // it only ever turns back while it's almost still
+          if (it.hovering && random() < 0.45) it.way *= -1
+        }
+        const edge = min(45, room * 0.25)
+        if (it.inwards < edge) it.way = 1
+        if (it.inwards > room - fadeOver * 0.6) it.way = -1
+
+        const t = it.clock + it.phase
+        const uneven = 0.75 + 0.35 * sin(t * 0.53) * sin(t * 0.31 + 2)
+        const hover = it.hovering ? 0.08 : 1
+        const wantIn =
+          it.way * it.speed * hover * uneven + 1.2 * sin(t * 0.9 + 1)
+        const wantUp =
+          (2.6 * sin(t * 0.47) + 1.5 * sin(t * 1.03 + 4)) *
+            (hover * 0.6 + 0.4) +
+          clamp((it.home - it.up) * 0.07, -6, 6)
+        const turn = 1 - exp(-seconds / TURNING)
+        it.speedIn += (wantIn - it.speedIn) * turn
+        it.speedUp += (wantUp - it.speedUp) * turn
+        it.inwards += it.speedIn * seconds
+        it.up = max(8, it.up + it.speedUp * seconds)
+      }
+
+      /* Fades in quickly, glows, fades out slowly, then waits in the dark */
+      const pulse = (it: Firefly, seconds: number) => {
+        if (it.age < 0) {
+          it.darkFor += seconds
+          return
+        }
+        it.age += seconds
+        const after = it.age - FADES_IN - it.holds
+        it.glow =
+          after < 0 ? smooth(it.age / FADES_IN) : 1 - smooth(after / it.fades)
+        if (after > it.fades) {
+          it.age = -1
+          it.glow = 0
+          it.darkFor = 0
+          it.waits = between(STAYS_DARK)
+        }
+      }
+
+      /* Decides who lights up next: never two at once, nor too many or too few lit */
+      const choose = (seconds: number) => {
+        nextIn -= seconds
+        if (nextIn > 0) return
+        const { least, most } = phone ? ON_PHONES : LIT
+        const lit = this.flies.filter((it) => it.age >= 0)
+        if (lit.length >= most) return
+        // one that has nearly faded doesn't count towards the fewest
+        const bright = lit.filter(
+          (it) => it.glow > 0.35 || it.age < FADES_IN
+        ).length
+        const [ready] = this.flies
+          .filter((it) => it.age < 0 && it.darkFor > STAYS_DARK[0])
+          .sort((a, b) => b.darkFor - b.waits - (a.darkFor - a.waits))
+        if (!ready || (bright >= least && ready.darkFor < ready.waits)) return
+        ready.age = 0
+        ready.holds = between(GLOWS)
+        ready.fades = between(FADES_OUT)
+        nextIn = between(APART)
+      }
+
+      const stray = (seconds: number) => {
+        strayIn -= seconds
+        if (strayIn > 0 || phone) return
+        const up = this.flies.find((it) => it.home > LOW[1])
+        if (up) up.home = between(LOW)
+        else
+          this.flies[Math.floor(random() * this.flies.length)].home =
+            between(HIGH)
+        strayIn = between(up ? [25, 45] : [35, 50])
+      }
+
+      const draw = () => {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        ctx.clearRect(0, 0, width, HEIGHT)
+        for (const it of this.flies) {
+          if (it.glow < 0.01) continue
+          const beforeText = smooth((room - it.inwards) / fadeOver)
+          const strength = it.glow * beforeText * (phone ? 0.75 : 1)
+          if (!strength) continue
+          const x = it.left ? it.inwards : width - it.inwards
+          const y = HEIGHT - it.up
+          drawLightOnPlants(x, it.up, 34 + 26 * it.near, strength)
+
+          // closer ones are bigger and softer
+          const halo = 12 + 14 * it.near
+          const brightness = strength * (0.62 + 0.3 * it.near)
+          const soft = ctx.createRadialGradient(x, y, 0, x, y, halo)
+          for (const [at, share] of [
+            [0, 0.6],
+            [0.15, 0.42],
+            [0.35, 0.19],
+            [0.6, 0.06],
+            [1, 0],
+          ])
+            soft.addColorStop(at, `rgb(${HALO} / ${share * brightness})`)
+          ctx.fillStyle = soft
+          ctx.fillRect(x - halo, y - halo, halo * 2, halo * 2)
+
+          const middle = 2 + 1.9 * it.near
+          const warm = ctx.createRadialGradient(x, y, 0, x, y, middle)
+          warm.addColorStop(0, `rgb(${MIDDLE} / ${brightness})`)
+          warm.addColorStop(0.35, `rgb(${MIDDLE} / ${brightness * 0.7})`)
+          warm.addColorStop(1, `rgb(${MIDDLE} / 0)`)
+          ctx.fillStyle = warm
+          ctx.fillRect(x - middle, y - middle, middle * 2, middle * 2)
+        }
+      }
+
+      /* A pool of light, kept only where there's grass or a lily to catch it */
+      const drawLightOnPlants = (
+        x: number,
+        up: number,
+        reach: number,
+        strength: number
+      ) => {
+        if (!plants?.width) return
+        const size = Math.ceil(reach * 2 * dpr)
+        if (light.width < size) light.width = light.height = size
+        lightCtx.globalCompositeOperation = 'copy'
+        const pool = lightCtx.createRadialGradient(
+          reach * dpr,
+          reach * dpr,
+          0,
+          reach * dpr,
+          reach * dpr,
+          reach * dpr
+        )
+        const alpha = LIGHT_ON_PLANTS * strength * plantsOpacity
+        pool.addColorStop(0, `rgb(${MIDDLE} / ${alpha})`)
+        pool.addColorStop(0.4, `rgb(${MIDDLE} / ${alpha * 0.4})`)
+        pool.addColorStop(1, `rgb(${MIDDLE} / 0)`)
+        lightCtx.fillStyle = pool
+        lightCtx.fillRect(0, 0, size, size)
+        lightCtx.globalCompositeOperation = 'destination-in'
+        // both canvases sit on the bottom of the window
+        const scale = plants.width / width
+        lightCtx.drawImage(
+          plants,
+          (x - reach) * scale,
+          plants.height - (up + reach) * scale,
+          reach * 2 * scale,
+          reach * 2 * scale,
+          0,
+          0,
+          size,
+          size
+        )
+        ctx.drawImage(
+          light,
+          0,
+          0,
+          size,
+          size,
+          x - reach,
+          HEIGHT - up - reach,
+          reach * 2,
+          reach * 2
+        )
+      }
+
+      /* For reduced motion: a few faint glows that don't move or change */
+      const drawStill = () => {
+        const spots = [
+          [0.3, 74, 0.5],
+          [0.62, 38, 0.1],
+          [0.46, 112, 0.25],
+        ]
+        this.flies = this.flies.slice(0, spots.length)
+        this.flies.forEach((it, i) => {
+          const [share, up, near] = spots[i]
+          Object.assign(it, { inwards: room * share, up, near, glow: 0.6 })
+        })
+        draw()
+      }
+
+      const tick = (now: number) => {
+        const seconds = min(now - last, 50) / 1000
+        last = now
+        for (const it of this.flies) {
+          fly(it, seconds)
+          pulse(it, seconds)
+        }
+        choose(seconds)
+        stray(seconds)
+        draw()
+        this.rafId = requestAnimationFrame(tick)
+      }
+
+      const show = () => {
+        clearTimeout(this.stopTimer)
+        cancelAnimationFrame(this.rafId)
+        measure()
+        if (reducedMotion.matches) {
+          scatter()
+          drawStill()
+          return
+        }
+        last = performance.now()
+        this.rafId = requestAnimationFrame(tick)
+      }
+
+      const update = () => {
+        if (scene.mode !== 'live') return
+        const left =
+          document.documentElement.scrollHeight -
+          window.innerHeight -
+          window.scrollY
+        const out =
+          document.documentElement.classList.contains('dark') &&
+          window.scrollY > 0 &&
+          left < NEAR_BOTTOM
+        if (out === this.classList.contains('out')) return
+        this.classList.toggle('out', out)
+        if (out) show()
+        // keeps going until it has faded, then does no work at all
+        else
+          this.stopTimer = window.setTimeout(
+            () => cancelAnimationFrame(this.rafId),
+            800
+          )
+      }
+
+      this.cleanup = new AbortController()
+      const { signal } = this.cleanup
+      this.themeWatcher = new MutationObserver(update)
+      this.themeWatcher.observe(document.documentElement, {
+        attributeFilter: ['class'],
+      })
+      window.addEventListener('scroll', update, { signal, passive: true })
+      window.addEventListener(
+        'resize',
+        () => {
+          if (scene.mode !== 'live') {
+            // they'd be in the wrong places, so none until the homepage
+            copy = null
+            measure()
+            return
+          }
+          update()
+          if (this.classList.contains('out')) show()
+        },
+        { signal }
+      )
+
+      // other pages show them just as they were, which may be smaller
+      let copy: HTMLCanvasElement | null = null
+      const stop = () => {
+        cancelAnimationFrame(this.rafId)
+        clearTimeout(this.stopTimer)
+        if (copy || !canvas.width) return
+        copy = document.createElement('canvas')
+        copy.width = canvas.width
+        copy.height = canvas.height
+        copy.getContext('2d')!.drawImage(canvas, 0, 0)
+      }
+      const carryOn = () => {
+        copy = null
+        cancelAnimationFrame(this.rafId)
+        const out = this.classList.contains('out')
+        if (this.flies.length && !reducedMotion.matches) {
+          last = performance.now()
+          this.rafId = requestAnimationFrame(tick)
+        }
+        update()
+        if (reducedMotion.matches && this.classList.contains('out')) show()
+        // already fading away, or gone, when the page changed
+        if (!out && !this.classList.contains('out'))
+          this.stopTimer = window.setTimeout(
+            () => cancelAnimationFrame(this.rafId),
+            800
+          )
+      }
+      document.addEventListener(
+        SCENE_CHANGE,
+        () => (scene.mode === 'live' ? carryOn() : stop()),
+        { signal }
+      )
+      document.addEventListener(
+        SCENE_SHRINK,
+        () => {
+          if (!copy) return
+          const still = copy
+          ctx.setTransform(1, 0, 0, 1, 0, 0)
+          ctx.clearRect(0, 0, canvas.width, canvas.height)
+          drawShrunk(ctx, canvas.width, canvas.height, scene.shrink, () =>
+            ctx.drawImage(still, 0, 0)
+          )
+        },
+        { signal }
+      )
+      reducedMotion.addEventListener(
+        'change',
+        () => {
+          if (scene.mode !== 'live') return
+          scatter()
+          if (this.classList.contains('out')) show()
+        },
+        { signal }
+      )
+      update()
+    }
+
+    connectedMoveCallback() {
+      // being moved to the next page isn't leaving, so carry on
+    }
+
+    /* Older browsers take it out of the page and put it straight back, so wait and see */
+    disconnectedCallback() {
+      queueMicrotask(() => {
+        if (this.isConnected) return
+        cancelAnimationFrame(this.rafId)
+        clearTimeout(this.stopTimer)
+        this.cleanup?.abort()
+        this.cleanup = null
+        this.themeWatcher?.disconnect()
+      })
+    }
+  }
+
+  customElements.define('bg-fireflies', BgFirefliesElement)
+</script>

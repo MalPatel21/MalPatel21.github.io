@@ -1,0 +1,35 @@
+---
+interface Props {
+  title?: string
+  subtitle?: string
+  isCentered?: boolean
+  class?: string
+}
+
+const { title, subtitle, isCentered = false, class: className } = Astro.props
+---
+
+<header
+  class:list={{
+    'prose mx-auto mb-8': true,
+    'text-center': isCentered,
+  }}
+>
+  {title && <h1>{title}</h1>}
+  {subtitle && <p class="mt--4! op-70">{subtitle}</p>}
+  <slot name="head" />
+</header>
+{
+  Astro.slots.has('article') && (
+    <article class="slide-enter-content prose mx-auto">
+      <slot name="article" />
+    </article>
+  )
+}
+{
+  Astro.slots.has('default') && (
+    <div class:list={['mx-auto', className]}>
+      <slot />
+    </div>
+  )
+}

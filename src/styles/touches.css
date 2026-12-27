@@ -1,0 +1,221 @@
+/*
+ * Small responses to the mouse, keyboard and touch: the menu, its icons and the
+ * project lists. Each responds to hover (only where there's a mouse), to keyboard
+ * focus, and briefly to a click or tap, when tap.ts adds the class `tapped`.
+ */
+:root {
+  --touch-time: 0.25s;
+  --touch-ease: ease-in-out;
+  --lily-line: var(--lily);
+  --row-title: var(--link);
+  --row-title-lit: #3154c4;
+  --quiet: var(--home-text); /* small grey labels */
+}
+
+:root.dark {
+  --lily-line: #b0252b;
+  --row-title: #dcdcdc;
+  --row-title-lit: #fff;
+  --quiet: #999;
+}
+
+/* A line in the lilies' colour that draws in from the middle */
+.nav-text::after,
+.project-row::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  left: 0;
+
+  height: 1px;
+
+  background: var(--lily-line);
+  opacity: 0;
+  transform: scaleX(0);
+  pointer-events: none;
+
+  transition:
+    transform var(--touch-time) var(--touch-ease),
+    opacity var(--touch-time) var(--touch-ease);
+}
+
+/* Menu. The link itself stays at full strength, so its line does too */
+.nav-link {
+  --rest: 0.6;
+
+  color: inherit;
+  opacity: 1 !important;
+}
+
+html:not(.dark) .nav-link {
+  --rest: 0.85;
+}
+
+html:not(.dark) nav .nav-link:hover {
+  color: inherit;
+}
+
+.nav-text {
+  position: relative;
+  display: inline-block;
+}
+
+.nav-text::after {
+  bottom: -3px;
+}
+
+.nav-label {
+  display: block;
+
+  opacity: var(--rest);
+
+  transition:
+    transform var(--touch-time) var(--touch-ease),
+    opacity var(--touch-time) var(--touch-ease);
+}
+
+.nav-link[aria-current='page'] .nav-text::after,
+.nav-link:is(:focus-visible, .tapped) .nav-text::after {
+  opacity: 1;
+  transform: none;
+}
+
+.nav-link:is(:focus-visible, .tapped) .nav-label {
+  opacity: 1;
+  transform: scale(1.04);
+}
+
+/* Icons: an outline, with a solid copy over it that fades in */
+.nav-icon {
+  display: grid;
+}
+
+.nav-icon > * {
+  grid-area: 1 / 1;
+
+  transition: opacity var(--touch-time) var(--touch-ease);
+}
+
+.nav-icon > .icon-line {
+  opacity: var(--rest);
+}
+
+.nav-icon > .icon-fill {
+  opacity: 0;
+}
+
+.nav-link:focus-visible .icon-line,
+.nav-link.tapped .icon-line {
+  opacity: 1;
+}
+
+.nav-link:focus-visible .icon-fill {
+  opacity: 0.5;
+}
+
+.nav-link:is(:active, .tapped) .icon-fill {
+  opacity: 1;
+}
+
+/* Project lists: the whole row is one link */
+.project-row {
+  --strength: 1;
+
+  position: relative;
+
+  opacity: var(--strength) !important;
+
+  transition: opacity var(--touch-time) var(--touch-ease);
+}
+
+.project-row::after {
+  bottom: -1px; /* over the dividing line, where there is one */
+}
+
+.project-row .lifts {
+  transition: transform var(--touch-time) var(--touch-ease);
+}
+
+.project-row .project-title {
+  color: var(--row-title);
+
+  transition: color var(--touch-time) var(--touch-ease);
+}
+
+.project-row .project-tools {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.project-row:is(:focus-visible, .tapped)::after {
+  opacity: 1;
+  transform: none;
+}
+
+.project-row:is(:focus-visible, .tapped) .lifts {
+  transform: translateY(-3px);
+}
+
+.project-row:is(:focus-visible, .tapped) .project-title {
+  color: var(--row-title-lit);
+}
+
+main:has(.project-row:is(:focus-visible, .tapped))
+  .project-row:not(:focus-visible, .tapped) {
+  --strength: 0.8;
+}
+
+/* The same with a mouse. Touch screens would leave these on after a tap */
+@media (hover: hover) {
+  .nav-link:hover .nav-text::after,
+  .project-row:hover::after {
+    opacity: 1;
+    transform: none;
+  }
+
+  .nav-link:hover :is(.nav-label, .icon-line) {
+    opacity: 1;
+  }
+
+  .nav-link:hover .nav-label {
+    transform: scale(1.04);
+  }
+
+  .nav-link:hover:not(:active, .tapped) .icon-fill {
+    opacity: 0.5;
+  }
+
+  .project-row:hover .lifts {
+    transform: translateY(-3px);
+  }
+
+  .project-row:hover .project-title {
+    color: var(--row-title-lit);
+  }
+
+  main:has(.project-row:hover)
+    .project-row:not(:hover, :focus-visible, .tapped) {
+    --strength: 0.8;
+  }
+
+  /* the one under the mouse is never dimmed by another that has focus */
+  main .project-row.project-row:hover {
+    --strength: 1;
+  }
+}
+
+/* Pressed */
+.nav-link:is(:active, .tapped) .nav-label {
+  transform: translateY(1px) scale(1.04);
+}
+
+/* Colours only */
+@media (prefers-reduced-motion: reduce) {
+  .nav-text::after,
+  .project-row::after,
+  .project-row .lifts,
+  .nav-link .nav-label {
+    transform: none !important;
+  }
+}

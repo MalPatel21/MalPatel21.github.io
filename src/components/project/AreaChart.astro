@@ -1,0 +1,219 @@
+---
+/*
+ * Smooth filled curves over one scale, to compare their shapes. The first is in the
+ * accent colour and the others in greys, each with its name on it. Matches BarChart.
+ */
+interface Props {
+  title: string
+  description: string // what it shows, for screen readers
+  to: number // the scale runs from 0 to this
+  step: number
+  line?: { at: number; label: string } // dashed
+  areas: {
+    label: string
+    labelAt: number // where along the scale its name goes
+    points: [x: number, height: number][]
+  }[]
+  note?: string
+}
+
+const { title, description, to, step, line, areas, note } = Astro.props
+
+const HEIGHT = 100
+const tallest = Math.max(
+  ...areas.flatMap(({ points }) => points.map(([, y]) => y))
+)
+const up = (height: number) => (height / tallest) * HEIGHT
+const place = (x: number) => `${(x / to) * 100}%`
+const ticks = Array.from({ length: to / step + 1 }, (_, i) => i * step)
+
+/* A curve through every point that never swings past one */
+function curve(points: [number, number][]) {
+  const slopes = points
+    .slice(1)
+    .map(([x, y], i) => (y - points[i][1]) / (x - points[i][0]))
+  const tilt = points.map((_, i) => {
+    const before = slopes[i - 1]
+    const after = slopes[i]
+    if (before === undefined || after === undefined) return before ?? after
+    return before * after <= 0 ? 0 : (2 * before * after) / (before + after)
+  })
+  const at = (x: number, y: number) =>
+    `${x.toFixed(2)} ${(HEIGHT - up(y)).toFixed(2)}`
+  return points
+    .map(([x, y], i) => {
+      if (!i) return `M${at(x, y)}`
+      const [fromX, fromY] = points[i - 1]
+      const third = (x - fromX) / 3
+      return `C${at(fromX + third, fromY + tilt[i - 1] * third)} ${at(x - third, y - tilt[i] * third)} ${at(x, y)}`
+    })
+    .join('')
+}
+
+/* How high a curve is, near enough to put its name above it */
+function heightAt(points: [number, number][], x: number) {
+  const next = points.findIndex(([pointX]) => pointX >= x)
+  if (next < 1) return points[0][1]
+  const [[x1, y1], [x2, y2]] = [points[next - 1], points[next]]
+  return y1 + ((y2 - y1) * (x - x1)) / (x2 - x1)
+}
+---
+
+<figure class="area-chart">
+  <figcaption>{title}</figcaption>
+  <div class="plot" role="img" aria-label={description}>
+    <svg viewBox={`0 0 ${to} ${HEIGHT}`} preserveAspectRatio="none">
+      {
+        areas.map(({ points }) => (
+          <g>
+            <path
+              class="fill"
+              d={`${curve(points)}L${points.at(-1)![0]} ${HEIGHT}L${points[0][0]} ${HEIGHT}Z`}
+            />
+            <path class="edge" d={curve(points)} />
+          </g>
+        ))
+      }
+    </svg>
+    {
+      line && (
+        <div class="line" style={`left: ${place(line.at)}`}>
+          <span>{line.label}</span>
+        </div>
+      )
+    }
+    {
+      areas.map(({ label, labelAt, points }) => (
+        <span
+          class="name"
+          style={`left: ${place(labelAt)}; bottom: calc((100% - 1.75rem) * ${(up(heightAt(points, labelAt)) / HEIGHT).toFixed(3)})`}
+        >
+          {label}
+        </span>
+      ))
+    }
+  </div>
+  <div class="scale" aria-hidden="true">
+    {ticks.map((tick) => <span style={`left: ${place(tick)}`}>{tick}</span>)}
+  </div>
+  {note && <p class="note">{note}</p>}
+</figure>
+
+<style>
+  .area-chart {
+    --accent: #961c22; /* the lilies' petals */
+    --grey-1: #8a8a8a;
+    --grey-2: #5e5e5e;
+
+    margin: 2.5rem 0;
+
+    color: var(--fg);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  :global(html:not(.dark)) .area-chart {
+    --accent: var(--lily);
+    --grey-1: #7b8394;
+    --grey-2: #545b6b;
+  }
+
+  .area-chart figcaption {
+    margin: 0 0 1.25rem;
+
+    color: var(--fg-deeper);
+    font-size: 1rem;
+    text-align: left;
+  }
+
+  .plot {
+    position: relative;
+
+    height: 13rem;
+    padding-top: 1.75rem; /* for the line's label */
+    border-bottom: 1px solid #8886;
+    margin: 0 0.5rem;
+  }
+
+  .plot svg {
+    display: block;
+    overflow: visible;
+    width: 100%;
+    height: 100%;
+  }
+
+  g {
+    --color: var(--grey-2);
+  }
+
+  g:nth-child(1) {
+    --color: var(--accent);
+  }
+
+  g:nth-child(2) {
+    --color: var(--grey-1);
+  }
+
+  .fill {
+    fill: var(--color);
+    fill-opacity: 0.45;
+  }
+
+  .edge {
+    fill: none;
+    stroke: var(--color);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+
+    border-left: 1px dashed var(--fg-light);
+  }
+
+  .line span {
+    position: absolute;
+    top: -0.2rem;
+    left: 0.5rem;
+
+    color: var(--fg-light);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  .name {
+    position: absolute;
+
+    margin-bottom: 0.4rem;
+
+    color: var(--fg-deeper);
+
+    transform: translateX(-50%);
+  }
+
+  .scale {
+    position: relative;
+
+    height: 1.25rem;
+    margin: 0.4rem 0.5rem 0;
+
+    color: var(--fg-light);
+    font-size: 0.75rem;
+  }
+
+  .scale span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+
+  .area-chart .note {
+    margin: 0.75rem 0 0;
+
+    color: var(--fg-light);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+</style>

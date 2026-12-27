@@ -1,0 +1,23 @@
+---
+/* Something the reader should know first, set apart by a line down its side. */
+---
+
+<div class="note" role="note"><slot /></div>
+
+<style>
+  .note {
+    padding: 0.25rem 0 0.25rem 1.25rem;
+    border-left: 2px solid #961c22; /* the lilies' petals */
+    margin: 2rem 0;
+
+    color: var(--fg-deeper);
+  }
+
+  .note > :global(p) {
+    margin: 0;
+  }
+
+  :global(html:not(.dark)) .note {
+    border-color: var(--lily);
+  }
+</style>

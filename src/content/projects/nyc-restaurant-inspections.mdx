@@ -1,0 +1,114 @@
+---
+title: Mapping Manhattan's restaurant grades
+description: How clean are Manhattan's restaurants, and how close do they come to losing their A?
+order: 7
+icon: i-ph-fork-knife-duotone
+category: More projects
+tags: [Python, pandas, Plotly, Seaborn]
+minutesRead: false
+---
+
+import AreaChart from '~/components/project/AreaChart.astro'
+import BarChart from '~/components/project/BarChart.astro'
+import MapFrame from '~/components/project/MapFrame.astro'
+import ProjectLinks from '~/components/project/ProjectLinks.astro'
+
+How clean are Manhattan's restaurants, and how close do they come to losing their A?
+
+Tools: Python, pandas, Plotly, Seaborn
+
+<MapFrame
+  src="/reports/nyc-restaurant-map.html"
+  title="Map of Manhattan restaurant grades in 2024"
+  caption="Each dot is a location and the grade it received in 2024."
+/>
+
+## The question
+
+Every restaurant in New York gets a hygiene grade: A, B or C. I wanted to see how the grades are spread across Manhattan, and what the scores behind them look like.
+
+## The data
+
+I pulled restaurant inspection records from New York City's open data API and kept the ones for Manhattan. After cleaning, I had about 43,700 records with an A, B or C grade.
+
+## What I did
+
+- Downloaded the data in batches, then fixed dates, scores and missing values.
+- Compared grades by year and looked at the scores behind each grade.
+- Built an interactive map of every graded location in 2024.
+
+## What I found
+
+- Most places do well. In 2024, 87% of the grades on the map were an A, 9% were a B and 4% were a C.
+- Lower scores are better, and 13 is the highest score that still gets an A. Many A grades sat at 12 or 13, right at the limit.
+- So two restaurants with an A can be quite different: one may have almost no problems, while another was a point away from a B.
+
+<BarChart
+  title="Grades in 2024"
+  bars={[
+    { label: 'A', value: 0.87 },
+    { label: 'B', value: 0.09, muted: true },
+    { label: 'C', value: 0.04, muted: true },
+  ]}
+/>
+
+<AreaChart
+  title="Scores behind each grade"
+  description="A grades are mostly at 12 and 13, the highest scores for an A. B grades are spread from 14 to 28, and the few C grades from about 25 up."
+  to={50}
+  step={10}
+  line={{ at: 13, label: 'Highest score for an A' }}
+  areas={[
+    {
+      label: 'A',
+      labelAt: 7,
+      points: [
+        [0, 0],
+        [2, 12],
+        [3.5, 12],
+        [5, 22],
+        [6, 21],
+        [7, 46],
+        [8, 45],
+        [10, 81],
+        [11, 100],
+        [12.5, 174],
+        [13.5, 110],
+        [14, 50],
+        [15, 0],
+      ],
+    },
+    {
+      label: 'B',
+      labelAt: 24,
+      points: [
+        [13, 0],
+        [17, 5],
+        [20, 9],
+        [22, 11],
+        [24, 12],
+        [26, 14],
+        [28, 8],
+        [30, 0],
+      ],
+    },
+    {
+      label: 'C',
+      labelAt: 38,
+      points: [
+        [22, 0],
+        [30, 2.5],
+        [35, 3],
+        [40, 3],
+        [50, 1.5],
+      ],
+    },
+  ]}
+  note="2024 records. Approximate shape. Places with more problems appear more often."
+/>
+
+## What I'd do next
+
+The data has one row for each problem found, so places with more problems show up more often. I'd count each inspection once, then compare neighbourhoods and types of food fairly.
+
+<ProjectLinks code="https://github.com/MalPatel21/NYC-Restaurant-Inspection-Data-Visualization-Project" />

@@ -1,0 +1,232 @@
+---
+// Small stars and two dim mountain ranges behind the lilies. In light mode there are
+// no stars, and the mountains are pale layers of haze. As the homepage scrolls,
+// the stars fade in and the mountains rise a little. The stars are in the same places on every load.
+import far from '~/assets/mountains/far.webp'
+import near from '~/assets/mountains/near.webp'
+import { randomFrom } from './spider-lily'
+
+const STARS = 120
+const LAYERS = 3 // each one starts to show a little later than the last
+
+const random = randomFrom(31)
+const pace = randomFrom(47)
+const stars = Array.from({ length: STARS }, (_, i) => ({
+  layer: i % LAYERS,
+  x: `${(random() * 100).toFixed(2)}%`,
+  // fewer towards the ground
+  y: `${(2 + random() ** 1.3 * 76).toFixed(2)}%`,
+  r: (0.55 + random() ** 2 * 0.95).toFixed(2),
+  // mostly faint, with a few that stand out
+  opacity: (0.2 + random() ** 1.9 * 0.68).toFixed(2),
+  // each twinkles at its own pace, starting from a different point
+  twinkle: `--takes:${(6 + pace() * 9).toFixed(1)}s;--from:-${(pace() * 15).toFixed(1)}s`,
+}))
+---
+
+<bg-night-sky
+  class="z--1 fixed inset-0 pointer-events-none print:hidden"
+  aria-hidden="true"
+>
+  <svg class="stars" width="100%" height="100%">
+    {
+      Array.from({ length: LAYERS }, (_, layer) => (
+        <g data-from={layer * 0.2}>
+          {stars
+            .filter((star) => star.layer === layer)
+            .map(({ x, y, r, opacity, twinkle }) => (
+              <circle
+                cx={x}
+                cy={y}
+                {r}
+                fill-opacity={opacity}
+                style={twinkle}
+              />
+            ))}
+        </g>
+      ))
+    }
+  </svg>
+  {
+    /* Light mode: turns the dark mountains into haze, keeping a trace of their
+       shading. The last number in each row is the colour, from 0 to 1. */
+  }
+  <svg width="0" height="0" class="absolute">
+    <filter id="far-haze" color-interpolation-filters="sRGB">
+      <feColorMatrix
+        values="0.5 0 0 0 0.775  0.5 0 0 0 0.805  0.45 0 0 0 0.868  0 0 0 1 0"
+      ></feColorMatrix>
+    </filter>
+    <filter id="near-haze" color-interpolation-filters="sRGB">
+      <feColorMatrix
+        values="0.55 0 0 0 0.705  0.55 0 0 0 0.745  0.5 0 0 0 0.822  0 0 0 1 0"
+      ></feColorMatrix>
+    </filter>
+  </svg>
+  <img class="far" src={far.src} alt="" decoding="async" />
+  <img class="near" src={near.src} alt="" decoding="async" />
+</bg-night-sky>
+
+<style>
+  bg-night-sky {
+    /* half the text column, plus a little space */
+    --text: calc(var(--column) / 2 + 24px);
+
+    fill: #e8e6e3;
+  }
+
+  [data-from] {
+    opacity: 0;
+    transition: opacity 0.8s ease-out;
+  }
+
+  @keyframes twinkle {
+    50% {
+      opacity: 0.45;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .night circle {
+      animation: twinkle var(--takes) var(--from) ease-in-out infinite;
+    }
+  }
+
+  /* standing still on other pages */
+  :global(#lily-scene:not([data-mode='live'])) circle {
+    animation-play-state: paused;
+  }
+
+  /* much fainter behind the text */
+  .stars {
+    mask-image: linear-gradient(
+      90deg,
+      #000 calc(50% - var(--text) - 40px),
+      #0004 calc(50% - var(--text)),
+      #0004 calc(50% + var(--text)),
+      #000 calc(50% + var(--text) + 40px)
+    );
+  }
+
+  /* The mountains start low and dim. --rise goes from 0 to 1 with the scrolling, and
+     the far range moves further, so the two drift apart slightly. */
+  img {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+
+    width: max(100%, 900px);
+    max-width: none;
+    height: auto;
+
+    opacity: calc(0.4 + 0.6 * var(--rise, 0));
+    transform: translate(-50%, calc((1 - var(--rise, 0)) * var(--lowered)));
+    will-change: transform, opacity;
+    transition:
+      transform 1.2s ease-out,
+      opacity 1.2s ease-out;
+  }
+
+  .far {
+    --lowered: 42%;
+  }
+
+  .near {
+    --lowered: 34%;
+  }
+
+  :global(html:not(.dark)) .stars {
+    display: none;
+  }
+
+  /* hidden instead on other pages, so their twinkling keeps its place */
+  :global(html:not(.dark) #lily-scene:not([data-mode='live'])) .stars {
+    display: block;
+    visibility: hidden;
+  }
+
+  /* and none behind the text there */
+  :global(#lily-scene[data-mode='still']) .stars {
+    mask-image: var(--beside-text);
+  }
+
+  /* they're painted for the dark page, and sink into the mist in light mode */
+  :global(html:not(.dark)) img {
+    mask-image: linear-gradient(#000 35%, #0005 85%);
+  }
+
+  :global(html:not(.dark)) .far {
+    filter: url('#far-haze');
+  }
+
+  :global(html:not(.dark)) .near {
+    filter: url('#near-haze');
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    img {
+      --rise: 1 !important;
+
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { SCENE_CHANGE, scene } from './scene'
+
+  const FADES_OVER = 1.3 // window heights of scrolling
+  const LAYER_FADES_OVER = 0.6 // share of that each part takes
+
+  class BgNightSkyElement extends HTMLElement {
+    cleanup: AbortController | null = null
+
+    connectedCallback() {
+      if (this.cleanup) return // only moved to another page
+      const parts = [...this.querySelectorAll<SVGElement>('[data-from]')].map(
+        (element) => ({ element, from: Number(element.dataset.from) })
+      )
+
+      const ranges = this.querySelectorAll('img')
+
+      const show = (scrolled: number) => {
+        const night = scrolled / (window.innerHeight * FADES_OVER)
+        // nothing to twinkle until the stars are out
+        this.classList.toggle('night', night > 0)
+        for (const mountains of ranges)
+          mountains.style.setProperty('--rise', `${Math.min(1, night)}`)
+        for (const { element, from } of parts) {
+          const shown = (night - from) / LAYER_FADES_OVER
+          element.style.opacity = `${Math.min(1, Math.max(0, shown))}`
+        }
+      }
+
+      // it follows the scrolling on the homepage only
+      const update = () => {
+        if (scene.mode === 'live') show(window.scrollY)
+      }
+
+      this.cleanup = new AbortController()
+      const { signal } = this.cleanup
+      window.addEventListener('scroll', update, { signal, passive: true })
+      window.addEventListener('resize', update, { signal })
+      document.addEventListener(SCENE_CHANGE, update, { signal })
+      show(scene.mode === 'live' ? window.scrollY : 0)
+    }
+
+    connectedMoveCallback() {
+      // being moved to the next page isn't leaving, so carry on
+    }
+
+    /* Older browsers take it out of the page and put it straight back, so wait and see */
+    disconnectedCallback() {
+      queueMicrotask(() => {
+        if (this.isConnected) return
+        this.cleanup?.abort()
+        this.cleanup = null
+      })
+    }
+  }
+
+  customElements.define('bg-night-sky', BgNightSkyElement)
+</script>

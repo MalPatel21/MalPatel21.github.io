@@ -1,0 +1,88 @@
+---
+title: 'Alcohol and heart disease: how adjustment changes the answer'
+description: The same data gave two different answers, depending on whether I compared like with like.
+order: 4
+icon: i-ph-heartbeat-duotone
+category: Featured projects
+tags: [R, survival analysis, multiple imputation, mice]
+minutesRead: false
+---
+
+import BarChart from '~/components/project/BarChart.astro'
+import Note from '~/components/project/Note.astro'
+import ProjectLinks from '~/components/project/ProjectLinks.astro'
+import RangeChart from '~/components/project/RangeChart.astro'
+
+The same data gave two different answers, depending on whether I compared like with like.
+
+Tools: R, survival analysis, multiple imputation, mice
+
+<Note>
+  The alcohol data in this teaching dataset is simulated. This project is about
+  method, and says nothing about whether drinking is good or bad for you.
+</Note>
+
+## The question
+
+Is alcohol intake linked to later heart disease and stroke, and how much does the answer depend on how you analyse it?
+
+## The data
+
+I used a teaching version of the Framingham Heart Study, which followed people for up to 24 years. After removing anyone who already had heart disease or had had a stroke, I had 4,215 people, and 996 of them went on to develop cardiovascular disease.
+
+## What I did
+
+- Checked the data for impossible values, and used multiple imputation to fill gaps instead of dropping people.
+- Used Cox regression to compare risk over time, before and after adjusting for age, sex, smoking and education.
+- Tested whether the pattern was a straight line, differed between men and women, or could be explained by blood pressure.
+
+## What I found
+
+- Before adjusting, there was no link between alcohol and cardiovascular disease.
+- After adjusting, each extra 7 drinks a week was linked to about a 7% lower risk.
+- The answer changed because the groups were so different. The heaviest drinkers were mostly men and mostly smokers, and both are linked to higher risk.
+- There was no clear link with stroke, and no evidence of a curved pattern, a difference between men and women, or a role for blood pressure.
+
+<RangeChart
+  title="Risk for each extra 7 drinks a week"
+  from={0.85}
+  to={1.1}
+  line={{ at: 1, label: 'No difference' }}
+  dots={[
+    {
+      label: 'Before adjusting',
+      value: 1,
+      low: 0.96,
+      high: 1.04,
+      muted: true,
+    },
+    { label: 'After adjusting', value: 0.93, low: 0.89, high: 0.98 },
+  ]}
+  note="Hazard ratios with 95% confidence intervals. Simulated alcohol data."
+/>
+
+<BarChart
+  title="Who was in each group"
+  bars={[
+    { heading: 'Women', label: 'Non-drinkers', value: 0.79, muted: true },
+    { label: 'Over 30 drinks a week', value: 0.19 },
+    { heading: 'Smokers', label: 'Non-drinkers', value: 0.35, muted: true },
+    { label: 'Over 30 drinks a week', value: 0.78 },
+  ]}
+/>
+
+## Why I don't take it at face value
+
+The alcohol data is simulated, so this isn't evidence about real drinking. Even with real data, some non-drinkers may have stopped because they were already ill, which can make drinking look healthier than it is.
+
+## What I'd do next
+
+Repeat this with real alcohol data that separates people who never drank from people who stopped.
+
+{/* To show the report's button: add the file to public/reports, then delete the hideReport line */}
+
+<ProjectLinks
+  report="/reports/alcohol-heart-report.html"
+  hideReport
+  code="https://github.com/MalPatel21/CVD_alchohol_analysis"
+/>

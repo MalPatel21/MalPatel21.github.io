@@ -1,0 +1,344 @@
+---
+/*
+ * An interactive map, from its own page in `public/`, across the text column. It loads
+ * when it's scrolled near, and stays under a cover until clicked, so scrolling moves
+ * the page and not the map. The cover comes back once the map is left. Its button
+ * opens it over the whole window. All of it is left out if the file isn't there.
+ */
+import { existsSync } from 'node:fs'
+
+import { withBasePath } from '~/utils/path'
+
+interface Props {
+  src: string // its address on the site
+  title: string // for screen readers
+  caption: string
+}
+
+const { src, title, caption } = Astro.props
+const exists = existsSync(`public${src}`)
+---
+
+{
+  exists && (
+    <project-map data-src={withBasePath(src)} data-title={title}>
+      <figure>
+        <div class="frame">
+          <button type="button" class="cover">
+            <span>Click to explore</span>
+          </button>
+        </div>
+        <figcaption>{caption}</figcaption>
+      </figure>
+      <button type="button" class="open" aria-haspopup="dialog">
+        <span u-i-ri-fullscreen-line aria-hidden="true" />
+        View full screen
+      </button>
+      <dialog aria-label={`${title}, full screen`}>
+        <div class="stage" />
+        <button type="button" class="close" aria-label="Close" title="Close">
+          <span u-i-ri-close-line aria-hidden="true" />
+        </button>
+      </dialog>
+    </project-map>
+  )
+}
+
+<style>
+  project-map {
+    display: block;
+    margin: 2.5rem 0;
+  }
+
+  figure {
+    margin: 0;
+  }
+
+  /* dark in both modes, as the map is */
+  .frame {
+    position: relative;
+
+    overflow: hidden;
+    height: min(480px, 75svh); /* room to scroll beside it on a small screen */
+    border: 1px solid #8886;
+
+    background: #0e0e0e;
+  }
+
+  .frame :global(iframe),
+  .stage :global(iframe) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+
+    background: #0e0e0e;
+  }
+
+  .cover {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+
+    display: grid;
+    place-items: center;
+    width: 100%;
+
+    background: #0006;
+    color: #fff;
+
+    cursor: pointer;
+    transition: opacity 0.3s;
+  }
+
+  .cover span {
+    padding: 0.6rem 1.1rem;
+    border: 1px solid #fff6;
+
+    background: #000c;
+    font-size: 0.875rem;
+  }
+
+  .cover:hover span {
+    background: #333;
+  }
+
+  .cover:focus-visible {
+    box-shadow: inset 0 0 0 3px #fff;
+  }
+
+  .exploring .cover {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  figure figcaption {
+    margin: 0.75rem 0 0;
+
+    color: var(--fg-light);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    text-align: left;
+  }
+
+  .open {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.1rem;
+    border: 1px solid #8888;
+    margin-top: 1rem;
+
+    color: var(--c-text);
+    font-size: 0.875rem;
+
+    transition:
+      background-color 0.3s,
+      color 0.3s;
+  }
+
+  .open:hover {
+    background: var(--c-text);
+    color: var(--c-bg);
+  }
+
+  :global(html:not(.dark)) .open {
+    border-color: var(--lily);
+    color: var(--link);
+  }
+
+  :global(html:not(.dark)) .open:hover {
+    background: var(--lily);
+    color: #fff;
+  }
+
+  dialog {
+    position: fixed;
+    inset: 0;
+
+    overflow: hidden;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    margin: 0;
+
+    background: #0e0e0e;
+  }
+
+  .stage {
+    height: 100%;
+  }
+
+  /* at the left, as maps keep their own buttons and key at the right */
+  .close {
+    position: absolute;
+    top: max(0.75rem, env(safe-area-inset-top));
+    left: max(0.75rem, env(safe-area-inset-left));
+
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid #fff5;
+    border-radius: 50%;
+
+    background: #000c;
+    color: #fff;
+    font-size: 1.25rem;
+  }
+
+  .close:hover {
+    background: #333;
+  }
+
+  .close:focus-visible {
+    box-shadow:
+      0 0 0 2px #000,
+      0 0 0 4px #fff;
+  }
+</style>
+
+<script>
+  import { lockScroll, unlockScroll } from '~/utils/misc'
+
+  const NEAR = '300px' // how close it gets to the screen before it loads
+
+  /* What a page made by Plotly has, to fit the map to its frame */
+  type PlotlyWindow = Window & {
+    Plotly?: {
+      relayout: (plot: Element, layout: Record<string, unknown>) => void
+    }
+  }
+
+  class ProjectMapElement extends HTMLElement {
+    listeners: AbortController | null = null
+
+    connectedCallback() {
+      if (this.listeners) return
+      this.listeners = new AbortController()
+      const { signal } = this.listeners
+      const frame = this.querySelector<HTMLElement>('.frame')!
+      const cover = this.querySelector<HTMLButtonElement>('.cover')!
+      const dialog = this.querySelector('dialog')!
+      const stage = this.querySelector<HTMLElement>('.stage')!
+      let map: HTMLIFrameElement | null = null
+      let returnTo = 0 // where the page was scrolled to
+
+      const load = (into: HTMLElement, onEscape: () => void) => {
+        const iframe = document.createElement('iframe')
+        iframe.title = this.dataset.title!
+        iframe.src = this.dataset.src!
+        const fit = () => {
+          const view = iframe.contentWindow as PlotlyWindow | null
+          const plot =
+            view?.document.querySelector<HTMLElement>('.js-plotly-plot')
+          if (!view?.Plotly || !plot || !view.innerHeight) return
+          // it may already fit
+          const { offsetWidth, offsetHeight } = plot
+          if (
+            offsetWidth === view.innerWidth &&
+            offsetHeight === view.innerHeight
+          )
+            return
+          view.document.body.style.margin = '0'
+          view.document.body.style.overflow = 'hidden'
+          view.Plotly.relayout(plot, {
+            width: view.innerWidth,
+            height: view.innerHeight,
+          })
+        }
+        iframe.addEventListener('load', () => {
+          fit()
+          iframe.contentWindow?.addEventListener('resize', fit)
+          // keys pressed in the map don't reach this page
+          iframe.contentWindow?.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') onEscape()
+          })
+        })
+        into.prepend(iframe)
+        return iframe
+      }
+
+      const leave = () => {
+        if (!frame.classList.contains('exploring')) return
+        frame.classList.remove('exploring')
+        if (map) map.inert = true
+      }
+
+      const near = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return
+          near.disconnect()
+          map = load(frame, () => {
+            leave()
+            cover.focus({ preventScroll: true })
+          })
+          map.inert = true // not for the keyboard either, until it's clicked
+        },
+        { rootMargin: NEAR }
+      )
+      near.observe(frame)
+      signal.addEventListener('abort', () => near.disconnect())
+
+      cover.addEventListener(
+        'click',
+        () => {
+          if (!map) return
+          map.inert = false
+          frame.classList.add('exploring')
+          map.focus({ preventScroll: true })
+        },
+        { signal }
+      )
+      // the mouse moved off it, or a finger touched the page beside it
+      frame.addEventListener(
+        'pointerleave',
+        (event) => event.pointerType === 'mouse' && leave(),
+        { signal }
+      )
+      document.addEventListener(
+        'pointerdown',
+        (event) => !frame.contains(event.target as Node) && leave(),
+        { signal }
+      )
+
+      this.querySelector('.open')!.addEventListener(
+        'click',
+        () => {
+          returnTo = window.scrollY
+          leave()
+          lockScroll()
+          dialog.showModal()
+          load(stage, () => dialog.close())
+          dialog.querySelector<HTMLElement>('.close')!.focus()
+        },
+        { signal }
+      )
+      dialog
+        .querySelector('.close')!
+        .addEventListener('click', () => dialog.close(), { signal })
+      // however it was closed, the Escape key included
+      dialog.addEventListener(
+        'close',
+        () => {
+          stage.replaceChildren()
+          unlockScroll()
+          window.scrollTo({ top: returnTo, behavior: 'instant' })
+        },
+        { signal }
+      )
+    }
+
+    disconnectedCallback() {
+      // left the page with it still open, by the Back button
+      if (this.querySelector('dialog')?.open) unlockScroll()
+      this.listeners?.abort()
+      this.listeners = null
+    }
+  }
+
+  customElements.define('project-map', ProjectMapElement)
+</script>

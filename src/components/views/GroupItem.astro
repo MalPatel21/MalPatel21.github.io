@@ -1,0 +1,48 @@
+---
+import Link from '~/components/base/Link.astro'
+import { UI } from '~/config'
+
+export interface GroupItemData {
+  title: string
+  link: string
+  desc: string
+  icon: string
+  external?: boolean
+  tools?: string
+}
+
+interface Props {
+  items: GroupItemData[]
+}
+
+const { items } = Astro.props
+const { maxGroupColumns, showGroupItemColorOnHover } = UI.groupView
+---
+
+<div
+  class={`grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3
+    py-8 mx-auto lt-lgp:max-w-[712px]! lt-md:max-w-[350px]!`}
+  style={`max-width: calc(350px * ${maxGroupColumns} + ${maxGroupColumns - 1} * 0.75rem);`}
+>
+  {
+    items.map((item) => (
+      <Link
+        class="project-row group flex items-center px-3.5 pt-2 pb-3.5 text-4.4"
+        href={item.link}
+        external={item.external}
+      >
+        <div class="pt-2 pr-5">
+          <div
+            class={`group-hover:data-[show-color]:saturate-100 op-50 saturate-0 leading-9 text-7.5 ${item.icon}`}
+            data-show-color={showGroupItemColorOnHover ? '' : undefined}
+          />
+        </div>
+        <div class="lifts flex-auto">
+          <div class="group-title project-title">{item.title}</div>
+          <div class="op-70 text-sm">{item.desc}</div>
+          {item.tools && <div class="project-tools mt-1">{item.tools}</div>}
+        </div>
+      </Link>
+    ))
+  }
+</div>

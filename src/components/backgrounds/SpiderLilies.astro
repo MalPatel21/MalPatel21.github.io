@@ -1,0 +1,962 @@
+---
+// Spider lilies in grass along the bottom of the homepage: red in dark mode, blue in light. The grass grows in,
+// the stems rise and the flowers open once, then everything sways in a light breeze.
+// A butterfly visits now and then, and flies off if it's touched.
+// The layout is fixed: the same seeds and positions are used on every load.
+// It only moves on the homepage. Other pages show it as it was (see LilyScene.astro).
+---
+
+<bg-spider-lilies
+  class="z--1 fixed bottom-0 left-0 right-0 pointer-events-none print:hidden"
+  aria-hidden="true"
+>
+  <canvas class="block"></canvas>
+  <canvas class="fixed top-0 left-0 invisible" data-butterfly></canvas>
+</bg-spider-lilies>
+
+<style>
+  /* faint on phones, where the text runs close to them */
+  @media (max-width: 767px) {
+    bg-spider-lilies {
+      opacity: 0.5;
+    }
+  }
+</style>
+
+<script>
+  import { Butterfly } from './butterfly'
+  import { makeGlow } from './lily-glass'
+  import {
+    SCENE_CHANGE,
+    SCENE_SHRINK,
+    drawShrunk,
+    homeColumn,
+    scene,
+    shrinkToFit,
+  } from './scene'
+  import { BLUE, ICE, RED, drawLilyHead, randomFrom } from './spider-lily'
+
+  import type { Flying } from './butterfly'
+
+  /* One lily. x runs from the screen edge (0) to the text (1), and height is a
+     share of the tallest. The stem's shape is in shares of its own height, + being
+     to the right: bow is how far its lower half curves out, and lean is where its
+     top ends up. seed decides the flower's shape. */
+  interface Plan {
+    x: number
+    height: number
+    scale: number
+    bow: number
+    lean: number
+    seed: number
+    bud?: boolean // stays closed
+  }
+  type Sides = Record<'left' | 'right', Plan[]>
+
+  const LILIES: Sides = {
+    left: [
+      { x: 0.25, height: 0.6, scale: 1, bow: 0.05, lean: -0.03, seed: 4 },
+      { x: 0.5, height: 1, scale: 1.04, bow: -0.035, lean: 0.045, seed: 1 },
+      { x: 0.76, height: 0.38, scale: 0.92, bow: -0.05, lean: 0.03, seed: 7 },
+      {
+        x: 0.09,
+        height: 0.3,
+        scale: 0.9,
+        bow: 0.02,
+        lean: 0.07,
+        seed: 6,
+        bud: true,
+      },
+    ],
+    right: [
+      {
+        x: 0.26,
+        height: 0.36,
+        scale: 0.92,
+        bow: 0.05,
+        lean: -0.05,
+        seed: 12,
+        bud: true,
+      },
+      { x: 0.5, height: 0.84, scale: 1, bow: 0.045, lean: -0.025, seed: 5 },
+      {
+        x: 0.75,
+        height: 0.54,
+        scale: 0.96,
+        bow: -0.025,
+        lean: -0.055,
+        seed: 2,
+      },
+    ],
+  }
+  /* Narrower margins have less room */
+  const LILIES_NARROW: Sides = {
+    left: [
+      { x: 0.3, height: 0.85, scale: 1, bow: -0.035, lean: 0.03, seed: 1 },
+      { x: 0.68, height: 0.45, scale: 0.92, bow: -0.05, lean: 0.03, seed: 7 },
+      {
+        x: 0.12,
+        height: 0.36,
+        scale: 0.9,
+        bow: 0.02,
+        lean: 0.05,
+        seed: 6,
+        bud: true,
+      },
+    ],
+    right: [
+      { x: 0.3, height: 0.62, scale: 1, bow: 0.045, lean: -0.025, seed: 5 },
+      { x: 0.68, height: 0.34, scale: 0.92, bow: 0.03, lean: -0.05, seed: 2 },
+    ],
+  }
+  /* Phones have no margin to speak of, so two small ones sit in the corners (px) */
+  const LILIES_PHONE = [
+    { side: 'left', x: 5, height: 92, size: 7.5, bow: 0.05, lean: 0, seed: 1 },
+    { side: 'right', x: 7, height: 66, size: 7, bow: -0.05, lean: 0, seed: 5 },
+  ]
+
+  /* Colours. The grass is one colour at different strengths, back to front, then the
+     faint middle. The stems go from the base to the upper stem to the neck. */
+  const DARK = {
+    lilies: RED,
+    grass: '#888888',
+    grassLayers: [0.17, 0.27, 0.38],
+    grassMiddle: 0.15,
+    stems: ['#333231', '#4a4543', '#552024'],
+    petals: false, // small specks drift by instead
+  }
+  const LIGHT: typeof DARK = {
+    lilies: BLUE,
+    grass: '#36415a',
+    grassLayers: [0.3, 0.5, 0.78],
+    grassMiddle: 0.24,
+    stems: ['#36415a', '#3d4965', '#3c4d8c'],
+    petals: true,
+  }
+  /* The one lily trying out the ice colours, by its seed. The rest are plain blue */
+  const ICE_LILY = 1
+  const PETAL_COLORS = ['#3f56a6', '#5268b4', '#6b80c2']
+
+  /* Sizes, in px */
+  const TEXT_GAP = 24 // space kept clear beside the text
+  const PHONE_BELOW = 110 // margins narrower than this get the phone version
+  const NARROW_BELOW = 220
+  const GROUP_WIDTH = 400 // lilies stay loosely grouped on wide screens
+
+  /* Timing, in ms */
+  const BLADE_GROWS = 1500
+  const GRASS_STAGGER = 900
+  const STEMS_START = 1500
+  const STEM_RISES = 2400
+  const STEM_STAGGER = 320
+  const FLOWER_OPENS = 2200
+  const BREEZE_BUILDS = 3000
+
+  const SHRINKS_OVER = 250 // ms, roughly, to fit beside a wider page
+  const SCROLL_STARTLES = 30 // px down the page before the butterfly flies off
+
+  const PARTICLES = 12
+  const PETALS = 9 // across the whole window, though none show over the text
+  const PARTICLE_FADE = 110 // they fade out over this distance before the text, in px
+
+  interface Blade {
+    x: number
+    height: number
+    width: number
+    lean: number
+    phase: number
+    delay: number
+  }
+
+  interface Lily {
+    x: number
+    height: number
+    size: number
+    bow: number
+    lean: number
+    seed: number
+    open: number // how far it opens in the end
+    delay: number
+    head: HTMLCanvasElement
+    drawnOpen: number // how open the flower is in `head`
+    drawnIn: typeof RED // and in which colours
+    middleX: number // the middle of the flower, in the canvas
+    middleY: number
+    tilt: number // how far the flower leans, in radians
+    swing: number // how far a touch has pushed its top, in px (+ is right)
+    swingSpeed: number
+    swingLimit: { left: number; right: number }
+  }
+
+  interface Petal {
+    x: number
+    y: number
+    length: number
+    speed: number
+    phase: number
+    opacity: number
+    color: string
+  }
+
+  interface Particle {
+    x: number
+    y: number
+    radius: number
+    speed: number
+    phase: number
+    opacity: number
+  }
+
+  /* How a lily moves when it's touched: springs back in about 1.6s a swing, and
+     settles after three or four */
+  const SPRING = 15
+  const DAMPING = 1.1
+  const TOUCH_FOLLOWS = 3 // how strongly it follows the mouse
+  const TOUCH_MIN = 45 // the least it moves, in px a second
+  const TOUCH_MAX = 130
+
+  const { sin, tanh, sign, hypot, min, max, round, PI } = Math
+  const clamp = (n: number, low: number, high: number) => max(low, min(high, n))
+  const smooth = (t: number) => {
+    const c = clamp(t, 0, 1)
+    return c * c * (3 - 2 * c)
+  }
+  const easeOut = (t: number) => 1 - (1 - clamp(t, 0, 1)) ** 3
+
+  const HEAD_REACH = 3.5 // half the space a flower needs, in petal lengths
+  const HEAD_DETAIL = 1.5 // drawn larger than shown, so it stays crisp as it tilts
+
+  /* The breeze at a point: waves that travel from left to right, about 0 to 1 */
+  const breeze = (x: number, seconds: number) =>
+    0.45 +
+    0.35 * sin(x * 0.0045 - seconds * 0.9) +
+    0.2 * sin(x * 0.011 - seconds * 1.7 + 1)
+
+  class BgSpiderLiliesElement extends HTMLElement {
+    rafId = 0
+    resizeTimer = 0
+    cleanup: AbortController | null = null
+    themeWatcher: MutationObserver | null = null
+
+    connectedCallback() {
+      if (this.cleanup) return // only moved to another page
+      const canvas = this.querySelector('canvas')!
+      const ctx = canvas.getContext('2d')!
+      const reducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      )
+
+      const butterfly = new Butterfly(
+        this.querySelector<HTMLCanvasElement>('[data-butterfly]')!
+      )
+
+      let width = 0
+      let height = 0 // of the strip along the bottom, not the whole window
+      let windowHeight = 0
+      let dpr = 1
+      let textLeft = 0
+      let textRight = 0
+      let grass: Blade[][] = []
+      let lilies: Lily[] = []
+      let particles: Particle[] = []
+      let petals: Petal[] = []
+      let look = DARK
+      let phone = false
+      let started = false
+      let shrinkTo = 1 // see `scene.shrink`
+
+      const tonesOf = ({ seed }: { seed: number }) =>
+        look === LIGHT && seed === ICE_LILY ? ICE : look.lilies
+
+      const glow = makeGlow()
+
+      let clock = 0
+      let lastTick = 0
+      let grownAt = 0 // when everything has finished growing
+
+      /* Lays the scene out for the current window */
+      const fit = () => {
+        corner = null
+        width = document.documentElement.clientWidth
+        windowHeight = window.innerHeight
+        dpr = min(window.devicePixelRatio || 1, 2)
+        const text = homeColumn()
+        textLeft = text.left - TEXT_GAP
+        textRight = text.right + TEXT_GAP
+        const room = min(textLeft, width - textRight)
+        phone = room < PHONE_BELOW
+
+        plantLilies(room, phone)
+        plantGrass(phone)
+
+        const tallest = max(...lilies.map((l) => l.height + l.size * 3.4))
+        height = round(min(windowHeight, max(tallest, windowHeight * 0.6)))
+        canvas.style.width = `${width}px`
+        canvas.style.height = `${height}px`
+        canvas.width = round(width * dpr)
+        canvas.height = round(height * dpr)
+
+        const random = randomFrom(11)
+        particles = Array.from({ length: phone ? 6 : PARTICLES }, () => ({
+          x: random(),
+          y: 0.08 + random() * 0.8,
+          radius: 0.8 + random() * 0.8,
+          speed: 14 + random() * 14,
+          phase: random() * PI * 2,
+          opacity: 0.35 + random() * 0.3,
+        }))
+        const chance = randomFrom(5)
+        petals = Array.from({ length: phone ? 4 : PETALS }, (_, i) => ({
+          x: (i + chance() * 0.8) / (phone ? 4 : PETALS),
+          y: 0.12 + chance() * 0.66,
+          length: (phone ? 6 : 10) + chance() * 5,
+          speed: 9 + chance() * 9,
+          phase: chance() * PI * 2,
+          opacity: 0.5 + chance() * 0.35,
+          color: PETAL_COLORS[i % PETAL_COLORS.length],
+        }))
+      }
+
+      const plantLilies = (room: number, phone: boolean) => {
+        const place = (
+          x: number,
+          tall: number,
+          size: number,
+          { bow, lean, seed, bud }: Pick<Plan, 'bow' | 'lean' | 'seed' | 'bud'>
+        ) => {
+          const head = document.createElement('canvas')
+          head.width = head.height = Math.ceil(
+            size * HEAD_REACH * 2 * dpr * HEAD_DETAIL
+          )
+          // it can swing freely, but not far enough to go behind the text
+          const free = min(34, tall * 0.14)
+          const top = x + lean * tall
+          const reach = size * 2.5
+          const beforeText =
+            x < width / 2
+              ? textLeft + TEXT_GAP - (top + tall * 0.05 + reach)
+              : top - reach - (textRight - TEXT_GAP)
+          const towardsText = clamp(beforeText * 0.7, 1, free)
+          lilies.push({
+            swing: 0,
+            swingSpeed: 0,
+            swingLimit:
+              x < width / 2
+                ? { left: free, right: towardsText }
+                : { left: towardsText, right: free },
+            x,
+            height: tall,
+            size,
+            bow,
+            lean,
+            seed,
+            open: bud ? 0 : 1,
+            delay: STEMS_START + ((lilies.length * 5) % 7) * STEM_STAGGER,
+            head,
+            drawnOpen: -1,
+            drawnIn: tonesOf({ seed }),
+            middleX: x,
+            middleY: 0,
+            tilt: 0,
+          })
+        }
+
+        lilies = []
+        if (phone) {
+          for (const lily of LILIES_PHONE)
+            place(
+              lily.side === 'left' ? lily.x : width - lily.x,
+              lily.height,
+              lily.size,
+              lily
+            )
+        } else {
+          const narrow = room < NARROW_BELOW
+          const group = min(room, GROUP_WIDTH)
+          const inset = (room - group) * 0.4 // from the screen edge
+          const tallest = min(windowHeight * 0.52, narrow ? 340 : 470)
+          const size = min(group / (narrow ? 9.5 : 11.2), windowHeight / 27)
+          const plan = narrow ? LILIES_NARROW : LILIES
+          for (const side of ['left', 'right'] as const)
+            for (const lily of plan[side]) {
+              const fromEdge = inset + lily.x * group
+              place(
+                side === 'left' ? fromEdge : width - fromEdge,
+                lily.height * tallest,
+                lily.scale * size,
+                lily
+              )
+            }
+        }
+        grownAt = max(...lilies.map((l) => l.delay)) + STEM_RISES + FLOWER_OPENS
+      }
+
+      const plantGrass = (phone: boolean) => {
+        const random = randomFrom(23)
+        const between = (a: number, b: number) => a + random() * (b - a)
+        grass = [...look.grassLayers, look.grassMiddle].map(() => [])
+        const middle = look.grassLayers.length
+        for (let x = -4; x < width + 4; x += between(1.6, 4.6)) {
+          // 1 in the side margins, falling to 0 behind the text
+          const beside = phone
+            ? smooth(1 - min(x, width - x) / 70) * 0.5
+            : smooth(max(textLeft - x, x - textRight) / 130)
+          const isMiddle = random() > beside * 1.6
+          // taller and shorter patches, so the top edge is uneven
+          const patch =
+            0.72 + 0.2 * sin(x * 0.021 + 1) + 0.16 * sin(x * 0.057 + 4)
+          const tall = random() < 0.09 ? between(1.3, 1.75) : 1
+          const side = between(22, 70) * patch * tall
+          const faint = between(4, phone ? 9 : 13)
+          // thin out the middle
+          if (isMiddle && random() < 0.35) continue
+          grass[isMiddle ? middle : Math.floor(random() * middle)].push({
+            x,
+            height: isMiddle ? faint : faint + (side - faint) * beside,
+            width: isMiddle ? between(0.7, 1.1) : between(1, 2.1),
+            lean: between(-0.34, 0.38),
+            phase: random() * PI * 2,
+            delay: random() * GRASS_STAGGER,
+          })
+        }
+      }
+
+      /* Redraws a flower only when it has opened further */
+      const drawHead = (lily: Lily, open: number) => {
+        const head = lily.head.getContext('2d')!
+        const middle = lily.head.width / 2
+        head.setTransform(1, 0, 0, 1, 0, 0)
+        head.clearRect(0, 0, lily.head.width, lily.head.height)
+        head.setTransform(
+          dpr * HEAD_DETAIL,
+          0,
+          0,
+          dpr * HEAD_DETAIL,
+          middle,
+          middle
+        )
+        drawLilyHead(head, lily.size, lily.seed, open, tonesOf(lily))
+        lily.drawnOpen = open
+        lily.drawnIn = tonesOf(lily)
+      }
+
+      const openness = (lily: Lily, time: number) =>
+        lily.open *
+        smooth((time - lily.delay - STEM_RISES * 0.85) / FLOWER_OPENS)
+
+      const drawGrass = (layer: number, time: number, strength: number) => {
+        const seconds = time / 1000
+        ctx.fillStyle = look.grass
+        ctx.globalAlpha = look.grassLayers[layer] ?? look.grassMiddle
+        // one path for the whole layer, which is far quicker than one a blade
+        ctx.beginPath()
+        for (const blade of grass[layer]) {
+          const grown = easeOut((time - blade.delay) / BLADE_GROWS)
+          if (!grown) continue
+          const tall = blade.height * grown
+          const push =
+            strength *
+            (0.26 * breeze(blade.x, seconds) +
+              0.03 * sin(seconds * 2.1 + blade.phase))
+          const tipX = blade.x + tall * (blade.lean + push)
+          const bendX = blade.x + tall * blade.lean * 0.25
+          const tipY = height - tall * (1 - push * 0.12)
+          const bendY = height - tall * 0.58
+          const half = blade.width / 2
+          ctx.moveTo(blade.x - half, height)
+          ctx.quadraticCurveTo(bendX - half * 0.8, bendY, tipX, tipY)
+          ctx.quadraticCurveTo(
+            bendX + half * 0.8,
+            bendY,
+            blade.x + half,
+            height
+          )
+        }
+        ctx.fill()
+        ctx.globalAlpha = 1
+      }
+
+      const drawLily = (lily: Lily, time: number, strength: number) => {
+        const risen = smooth((time - lily.delay) / STEM_RISES)
+        if (!risen) return
+        const seconds = time / 1000
+        const tall = lily.height * risen
+        // bends from the base, so the top moves furthest
+        const wind = strength * breeze(lily.x, seconds)
+        const limit = lily.swingLimit[lily.swing < 0 ? 'left' : 'right']
+        const push =
+          tall * 0.05 * wind + limit * tanh(lily.swing / limit) * risen
+        const topX = lily.x + lily.lean * tall + push
+        const topY = height - tall
+        // a gentle S: out to one side low down, then round towards its top
+        const lowX = lily.x + lily.bow * tall
+        const highX =
+          lily.x + (lily.lean * 0.75 + lily.bow * 0.5) * tall + push * 0.45
+        const stem = ctx.createLinearGradient(0, height, 0, topY)
+        stem.addColorStop(0, look.stems[0])
+        stem.addColorStop(0.85, look.stems[1])
+        stem.addColorStop(1, look.stems[2])
+        ctx.strokeStyle = stem
+        ctx.lineWidth = max(1, lily.size * 0.068)
+        ctx.beginPath()
+        ctx.moveTo(lily.x, height)
+        ctx.bezierCurveTo(
+          lowX,
+          height - tall * 0.35,
+          highX,
+          height - tall * 0.7,
+          topX,
+          topY
+        )
+        ctx.stroke()
+
+        // the flower nods with the stem, a moment behind it, and its stamens
+        // lean a little further than its petals
+        const late = strength * breeze(lily.x - 60, seconds)
+        const reach = lily.size * HEAD_REACH * (0.6 + 0.4 * risen)
+        ctx.save()
+        ctx.translate(topX, topY)
+        const tilt = 0.05 * late + ((topX - highX) / (tall * 0.3)) * 0.6
+        lily.middleX = topX + sin(tilt) * lily.size * 0.75
+        lily.middleY = topY - lily.size * 0.75
+        lily.tilt = tilt
+        ctx.rotate(tilt)
+        ctx.transform(1, 0, -0.09 * late, 1, 0, 0)
+        if (lily.drawnIn.glass) {
+          const wide = lily.size * 2.9
+          const middle = -lily.size * 0.7
+          ctx.globalAlpha = clamp(lily.drawnOpen, 0, 1)
+          ctx.drawImage(glow, -wide, middle - wide, wide * 2, wide * 2)
+          ctx.globalAlpha = 1
+        }
+        ctx.drawImage(lily.head, -reach, -reach, reach * 2, reach * 2)
+        ctx.restore()
+      }
+
+      const drawParticles = (time: number, strength: number) => {
+        const seconds = time / 1000
+        ctx.fillStyle = look.grass
+        const fade = min(PARTICLE_FADE, max(1, textLeft * 0.6))
+        for (const { x, y, radius, speed, phase, opacity } of particles) {
+          const span = width + 40
+          const at = ((x * span + seconds * speed) % span) - 20
+          // gone by the time it reaches the text column
+          const beside = smooth(max(textLeft - at, at - textRight) / fade)
+          if (!beside) continue
+          ctx.globalAlpha = opacity * strength * beside
+          ctx.beginPath()
+          ctx.arc(
+            at,
+            height * y + 9 * sin(seconds * 0.5 + phase),
+            radius,
+            0,
+            PI * 2
+          )
+          ctx.fill()
+        }
+        ctx.globalAlpha = 1
+      }
+
+      /* Loose petals, drifting sideways and turning over slowly as they go */
+      const drawPetals = (time: number, strength: number) => {
+        const seconds = time / 1000
+        const fade = min(PARTICLE_FADE, max(20, textLeft * 0.6))
+        for (const petal of petals) {
+          const { length, phase } = petal
+          const span = width + 60
+          const drift = seconds * petal.speed + 14 * sin(seconds * 0.23 + phase)
+          const at = ((((petal.x * span + drift) % span) + span) % span) - 30
+          const beside = smooth(
+            (max(textLeft - at, at - textRight) + TEXT_GAP - length) / fade
+          )
+          if (!beside) continue
+          const y =
+            height * petal.y +
+            13 * sin(seconds * 0.31 + phase) +
+            5 * sin(seconds * 0.73 + phase * 2)
+          // seen edge-on, then flat, as it turns
+          const wide =
+            length * (0.14 + 0.2 * (0.5 + 0.5 * sin(seconds * 0.6 + phase)))
+          const bend = length * 0.22
+          ctx.save()
+          ctx.translate(at, y)
+          ctx.rotate(0.55 * sin(seconds * 0.37 + phase) + phase)
+          ctx.globalAlpha = petal.opacity * strength * beside
+          ctx.fillStyle = petal.color
+          ctx.beginPath()
+          ctx.moveTo(-length / 2, 0)
+          ctx.quadraticCurveTo(0, -bend - wide, length / 2, 0)
+          ctx.quadraticCurveTo(0, -bend + wide, -length / 2, 0)
+          ctx.fill()
+          ctx.restore()
+        }
+      }
+
+      const draw = (time: number, strength: number) => {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        ctx.clearRect(0, 0, width, height)
+        drawShrunk(ctx, width, height, scene.shrink, () =>
+          drawScene(time, strength)
+        )
+      }
+
+      const drawScene = (time: number, strength: number) => {
+        drawGrass(look.grassLayers.length, time, strength)
+        drawGrass(0, time, strength)
+        drawGrass(1, time, strength)
+        for (const lily of lilies) drawLily(lily, time, strength)
+        drawGrass(2, time, strength) // in front of the stems
+        if (!strength) return
+        if (look.petals) drawPetals(time, strength)
+        else drawParticles(time, strength)
+      }
+
+      /* Pushes any lily the mouse has just brushed past, the way it was moving */
+      const brush = (
+        from: { x: number; y: number },
+        to: { x: number; y: number }
+      ) => {
+        const above = window.innerHeight - height
+        for (const lily of lilies) {
+          if (clock < lily.delay + STEM_RISES) continue
+          const wide = lily.size * (lily.open ? 2.5 : 1.2)
+          const tall = lily.size * 1.7
+          // measured so the flower is a circle, 1 across from its middle
+          const x = (from.x - lily.middleX) / wide
+          const y = (from.y - above - lily.middleY) / tall
+          const dx = (to.x - from.x) / wide
+          const dy = (to.y - from.y) / tall
+          // the nearest point of the move, as a quick mouse can jump right over
+          const along = clamp(
+            -(x * dx + y * dy) / (dx * dx + dy * dy || 1),
+            0,
+            1
+          )
+          if (hypot(x + dx * along, y + dy * along) > 1) continue
+
+          const moved = to.x - from.x
+          // a tap, or a move straight up or down, nudges it away instead
+          const way = sign(moved) || (to.x > lily.middleX ? -1 : 1)
+          const entering = hypot(x, y) > 1 || !(moved || to.y - from.y)
+          const push =
+            way * max(Math.abs(moved) * TOUCH_FOLLOWS, entering ? TOUCH_MIN : 0)
+          lily.swingSpeed = clamp(lily.swingSpeed + push, -TOUCH_MAX, TOUCH_MAX)
+        }
+      }
+
+      /* The top left corner of the M in the name, or nothing if it's out of view */
+      const letter = document.createRange()
+      let corner: { x: number; y: number } | null = null // within the M's own box
+      const findCorner = () => {
+        const name = document.querySelector('h1.home-name')?.firstChild
+        if (!name?.parentElement) return
+        letter.setStart(name, 0)
+        letter.setEnd(name, 1)
+        const { left, top } = letter.getBoundingClientRect()
+        if (!corner) {
+          ctx.save()
+          ctx.font = getComputedStyle(name.parentElement).font
+          const m = ctx.measureText(letter.toString())
+          ctx.restore()
+          corner = {
+            x: 1 - m.actualBoundingBoxLeft,
+            y: m.fontBoundingBoxAscent - m.actualBoundingBoxAscent,
+          }
+        }
+        const y = top + corner.y
+        if (y < 0 || y > windowHeight) return
+        const size = max(16, lilies[0].size)
+        return { x: left + corner.x, y, size, tilt: 0 }
+      }
+
+      const moveButterfly = (ms: number) => {
+        const above = window.innerHeight - height
+        const flowers = lilies
+          .filter(({ open }) => open === 1 && clock > grownAt)
+          .map(({ middleX, middleY, size, tilt }) => ({
+            // standing on the upper petals
+            x: middleX + sin(tilt) * size * 0.06,
+            y: above + middleY - size * 0.06,
+            size,
+            tilt,
+          }))
+        const area = {
+          width,
+          textLeft,
+          textRight,
+          hasMargins: min(textLeft, width - textRight) >= PHONE_BELOW,
+        }
+        const { isGreeting } = butterfly
+        butterfly.update(
+          ms,
+          flowers,
+          area,
+          isGreeting ? findCorner() : undefined
+        )
+      }
+
+      const strengthAt = (time: number) =>
+        smooth((time - grownAt * 0.8) / BREEZE_BUILDS)
+
+      /* Whether it has finished fitting itself to the page */
+      const fitShrink = (ms: number) => {
+        if (scene.shrink === shrinkTo) return true
+        const left =
+          ms === Infinity
+            ? 0
+            : (scene.shrink - shrinkTo) * Math.exp(-ms / SHRINKS_OVER)
+        scene.shrink = Math.abs(left) < 0.002 ? shrinkTo : shrinkTo + left
+        document.dispatchEvent(new Event(SCENE_SHRINK))
+        return false
+      }
+
+      const tick = (now: number) => {
+        const live = scene.mode === 'live'
+        // limit the jump so a hidden tab carries on where it left off
+        const since = min(now - lastTick, 50)
+        const passed = live ? since : 0
+        clock += passed
+        lastTick = now
+        // redraw one opening flower a frame, whichever is furthest behind
+        let next: Lily | null = null
+        let furthest = 0
+        // half-open flowers stay as they are on other pages
+        const opening = live || canvas.style.visibility ? lilies : []
+        for (const lily of opening) {
+          const behind = openness(lily, clock) - lily.drawnOpen
+          if (clock > lily.delay && behind > furthest) {
+            furthest = behind
+            next = lily
+          }
+        }
+        const recolor = lilies.find(
+          (lily) => lily.drawnOpen >= 0 && lily.drawnIn !== tonesOf(lily)
+        )
+        if (recolor) drawHead(recolor, max(0, recolor.drawnOpen))
+        else if (next) drawHead(next, openness(next, clock))
+        const seconds = passed / 1000
+        for (const lily of lilies) {
+          lily.swingSpeed -=
+            (lily.swing * SPRING + lily.swingSpeed * DAMPING) * seconds
+          lily.swing += lily.swingSpeed * seconds
+        }
+        const fitted = fitShrink(since)
+        draw(clock, strengthAt(clock))
+        if (!live || !fitted) butterfly.redraw(scene.shrink)
+        if (live && (clock > grownAt || butterfly.isGreeting))
+          moveButterfly(passed)
+        if (!next && !recolor) reveal()
+        // standing still, it only draws until it has the right size and colours
+        this.rafId =
+          live || !fitted || next || recolor ? requestAnimationFrame(tick) : 0
+      }
+
+      const showFinished = () => {
+        cancelAnimationFrame(this.rafId)
+        butterfly.hide()
+        for (const lily of lilies)
+          if (lily.drawnOpen !== lily.open || lily.drawnIn !== tonesOf(lily))
+            drawHead(lily, lily.open)
+        fitShrink(Infinity)
+        draw(grownAt, 0)
+        reveal()
+      }
+
+      /* On a page that isn't the homepage, it appears once every flower is ready */
+      const reveal = () => {
+        if (!canvas.style.visibility) return
+        canvas.style.visibility = ''
+        if (!reducedMotion.matches)
+          canvas.animate({ opacity: [0, 1] }, { duration: 600, easing: 'ease' })
+      }
+
+      const fitToPage = () => {
+        if (scene.mode === 'hidden') return
+        const reach = max(
+          ...lilies.map(({ x, size }) => min(x, width - x) + size * 2.5)
+        )
+        const tall = max(...lilies.map((l) => l.height + l.size * 2))
+        shrinkTo = shrinkToFit(reach, tall, phone)
+        this.closest('#lily-scene')?.toggleAttribute('data-small', shrinkTo < 1)
+      }
+
+      const run = () => {
+        cancelAnimationFrame(this.rafId)
+        lastTick = performance.now()
+        this.rafId = requestAnimationFrame(tick)
+      }
+
+      /* Takes on the page's colours. The flowers follow one a frame, at the very start
+         of the fade between modes, so there's no pause while they're all redrawn. */
+      const matchTheme = () => {
+        const light = !document.documentElement.classList.contains('dark')
+        const wanted = light ? LIGHT : DARK
+        if (look === wanted) return
+        look = wanted
+        butterfly.setLight(light)
+        if (!started) return
+        if (reducedMotion.matches) showFinished()
+        else if (!this.rafId) run() // standing still, so it wouldn't notice
+      }
+
+      const start = () => {
+        if (!this.isConnected || started) return
+        matchTheme()
+        fit()
+        fitToPage()
+        started = true
+        if (scene.mode !== 'live') {
+          // opened on another page, so it's fully grown from the start
+          clock = grownAt + BREEZE_BUILDS
+          scene.shrink = shrinkTo
+          canvas.style.visibility = 'hidden'
+        }
+        if (reducedMotion.matches) showFinished()
+        else run()
+      }
+
+      this.cleanup = new AbortController()
+      const { signal } = this.cleanup
+
+      this.themeWatcher = new MutationObserver(matchTheme)
+      this.themeWatcher.observe(document.documentElement, {
+        attributeFilter: ['class'],
+      })
+
+      // the scene ignores the mouse, so links and text above it work as normal
+      let pointer: { x: number; y: number } | null = null
+      const track = ({ clientX: x, clientY: y }: PointerEvent) => {
+        if (scene.mode !== 'live') return
+        const from = pointer ?? { x, y }
+        pointer = { x, y }
+        butterfly.setPointer(pointer)
+        if (!reducedMotion.matches) brush(from, pointer)
+      }
+      const lose = () => {
+        pointer = null
+        butterfly.setPointer(null)
+      }
+      window.addEventListener('pointermove', track, { signal })
+      window.addEventListener('pointerdown', track, { signal })
+      window.addEventListener('pointercancel', lose, { signal })
+      window.addEventListener(
+        'pointerup',
+        // a finger has gone once it lifts, though a tap still counts first
+        ({ pointerType }) => pointerType !== 'mouse' && setTimeout(lose, 100),
+        { signal }
+      )
+      document.documentElement.addEventListener('pointerleave', lose, {
+        signal,
+      })
+
+      // scrolling down the page scares the butterfly off
+      let scrolledFrom = window.scrollY
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (scene.mode !== 'live') return
+          scrolledFrom = min(scrolledFrom, window.scrollY)
+          if (window.scrollY - scrolledFrom < SCROLL_STARTLES) return
+          scrolledFrom = window.scrollY
+          butterfly.startle()
+        },
+        { signal, passive: true }
+      )
+
+      // same scene at the new size, without growing it again
+      window.addEventListener(
+        'resize',
+        () => {
+          clearTimeout(this.resizeTimer)
+          this.resizeTimer = window.setTimeout(() => {
+            // phones resize slightly as their address bar hides
+            const sameWidth = width === document.documentElement.clientWidth
+            if (sameWidth && Math.abs(window.innerHeight - windowHeight) < 120)
+              return
+            if (!started) return
+            fit()
+            fitToPage()
+            butterfly.hide()
+            if (reducedMotion.matches) {
+              showFinished()
+              return
+            }
+            for (const lily of lilies)
+              if (clock > lily.delay) drawHead(lily, openness(lily, clock))
+            if (!this.rafId) run()
+          }, 120)
+        },
+        { signal }
+      )
+      reducedMotion.addEventListener(
+        'change',
+        () => {
+          if (!started) return
+          clock = max(clock, grownAt)
+          if (reducedMotion.matches) showFinished()
+          else run()
+        },
+        { signal }
+      )
+
+      // the page has changed: stop, or carry on from the same moment
+      document.addEventListener(
+        SCENE_CHANGE,
+        () => {
+          lose()
+          corner = null
+          scrolledFrom = window.scrollY
+          if (!started) {
+            start()
+            return
+          }
+          fitToPage()
+          if (reducedMotion.matches) showFinished()
+          else run()
+        },
+        { signal }
+      )
+
+      // one of the butterflies from the opening screen carries on as this one
+      document.addEventListener(
+        'intro:butterfly',
+        (event) => butterfly.join((event as CustomEvent<Flying>).detail),
+        { signal, once: true }
+      )
+
+      // the text column's width depends on the font
+      document.fonts.ready.then(() => {
+        // nothing grows until the opening screen lifts
+        if (document.documentElement.classList.contains('intro'))
+          document.addEventListener(
+            'intro:leave',
+            (event) => {
+              if (started) return
+              butterfly.greet(!!(event as CustomEvent).detail)
+              start()
+            },
+            { signal, once: true }
+          )
+        else start()
+      })
+    }
+
+    connectedMoveCallback() {
+      // being moved to the next page isn't leaving, so carry on
+    }
+
+    /* Older browsers take it out of the page and put it straight back, so wait and see */
+    disconnectedCallback() {
+      queueMicrotask(() => {
+        if (this.isConnected) return
+        cancelAnimationFrame(this.rafId)
+        clearTimeout(this.resizeTimer)
+        this.cleanup?.abort()
+        this.cleanup = null
+        this.themeWatcher?.disconnect()
+      })
+    }
+  }
+
+  customElements.define('bg-spider-lilies', BgSpiderLiliesElement)
+</script>

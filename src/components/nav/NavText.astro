@@ -1,0 +1,13 @@
+---
+/* A menu link's words, with room for touches.css to draw a line under them. */
+interface Props {
+  text: string
+  class?: string
+}
+
+const { text, class: className } = Astro.props
+---
+
+<span class:list={['nav-text', className]}>
+  <span class="nav-label">{text}</span>
+</span>

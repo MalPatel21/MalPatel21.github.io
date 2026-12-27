@@ -1,0 +1,16 @@
+[
+  {
+    "id": "fridge-finds",
+    "title": "Fridge Finds",
+    "desc": "Team project: a database design for an app that suggests recipes from ingredients you already have at home, taking dietary restrictions into account. SQL.",
+    "link": "https://github.com/MalPatel21/-Fridge_Finds",
+    "icon": "i-ph-cooking-pot-duotone"
+  },
+  {
+    "id": "medical-management-database",
+    "title": "Medical management database",
+    "desc": "Team project: a relational database for patients, doctors, appointments, records and billing, taken from design through to SQL queries.",
+    "link": "https://github.com/MalPatel21/Medical_Management_Database",
+    "icon": "i-ph-database-duotone"
+  }
+]

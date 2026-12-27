@@ -1,0 +1,314 @@
+---
+/*
+ * Opening screen: the letters fade in spread out, slide together, then dissolve into
+ * a few butterflies (see `flock.ts`) as the screen wipes up. Under 3 seconds in all.
+ * With reduced motion, the name is just there and then fades out. Adapted from the intro in Lattice (https://github.com/formgong-hq/lattice-astro).
+ *
+ * MIT License, Copyright (c) 2026 Formgong
+ * Full notice: public/licences/lattice-astro-MIT.txt
+ */
+import { SITE } from '~/config'
+
+const [firstName] = SITE.title.split(' ')
+---
+
+{
+  /* Before the first paint. Plays once a visit: not on a refresh, or on coming back to
+     the homepage, until the tab is closed. To see it again, open the site in a new tab. */
+}
+<script is:inline>
+  ;(() => {
+    if (document.readyState !== 'loading') return
+    try {
+      if (sessionStorage.getItem('intro')) return
+      sessionStorage.setItem('intro', 'played')
+    } catch {
+      return // with storage blocked, there's no telling whether it has played
+    }
+    const root = document.documentElement
+    root.classList.add('intro')
+    // never leave the page covered, whatever goes wrong
+    const uncover = () =>
+      setTimeout(() => {
+        if (!root.classList.contains('intro')) return
+        root.classList.remove('intro')
+        document.dispatchEvent(new Event('intro:leave'))
+      }, 8000)
+    // in a background tab, it waits to be looked at
+    if (document.hidden)
+      document.addEventListener('visibilitychange', uncover, { once: true })
+    else uncover()
+  })()
+</script>
+
+<intro-screen aria-hidden="true">
+  <div class="cover home-name">
+    {
+      [...SITE.title].map((letter, i) => (
+        <span
+          class:list={{ first: i < firstName.length }}
+          style={`--i:${i}`}
+          set:text={letter}
+        />
+      ))
+    }
+  </div>
+  <canvas></canvas>
+</intro-screen>
+
+<style>
+  intro-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+
+    display: none;
+
+    pointer-events: none;
+  }
+
+  :global(html.intro) intro-screen {
+    display: block;
+  }
+
+  .cover {
+    position: absolute;
+    inset: 0;
+
+    background: #050505;
+    color: #fafafa;
+    clip-path: inset(0);
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+
+    transition: clip-path 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .out .cover {
+    clip-path: inset(0 0 100% 0);
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+  }
+
+  span {
+    position: absolute;
+
+    opacity: 0;
+    transform: translate(var(--spread, 0), 30px);
+
+    white-space: pre;
+  }
+
+  /* the lilies' own red, very slightly brighter as the letters are so thin */
+  .first {
+    color: #b0252b;
+  }
+
+  :global(html:not(.dark)) .cover {
+    background: var(--mist);
+    color: var(--c-text);
+  }
+
+  :global(html:not(.dark)) .first {
+    color: var(--lily);
+  }
+
+  .in span {
+    opacity: 1;
+    transform: translate(var(--spread, 0), 0);
+    transition:
+      opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: calc(var(--i) * 25ms);
+  }
+
+  .together span {
+    transform: none;
+    transition-duration: 0.45s, 0.75s;
+    transition-delay: 0s;
+  }
+
+  .gone span {
+    opacity: 0;
+    transition: opacity 0.25s ease-in-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cover {
+      transition: opacity 0.4s ease-in-out;
+    }
+
+    .out .cover {
+      opacity: 0;
+      clip-path: none;
+    }
+
+    span {
+      opacity: 1;
+      transform: none;
+    }
+
+    .gone span {
+      transition: opacity 0.5s ease-in-out;
+    }
+  }
+</style>
+
+<script>
+  import { Flock } from './flock'
+
+  /* Timing, in ms */
+  const FADES_IN = 480 // still finishing as they start to move
+  const COMES_TOGETHER = 750
+  const HOLDS = 270 // it looks settled a little before it is
+  const DISSOLVES = 420 // before the screen starts to lift
+  const WIPES = 800
+  const STILL_HOLDS = 1000 // with reduced motion
+  const STILL_FADES = 500
+
+  const SPREAD = 0.84 // of the window's width
+
+  class IntroScreenElement extends HTMLElement {
+    listeners = new AbortController()
+    leaving = false
+    flock: Flock | null = null
+    flockEnds = 0
+
+    async connectedCallback() {
+      if (!document.documentElement.classList.contains('intro')) return
+
+      const { signal } = this.listeners
+      const leave = () => this.leave()
+      this.addEventListener('click', leave, { signal })
+      window.addEventListener('keydown', leave, { signal })
+      window.addEventListener('resize', leave, { signal })
+      // the page stays put underneath
+      const skip = (event: Event) => {
+        event.preventDefault()
+        leave()
+      }
+      this.addEventListener('wheel', skip, { signal, passive: false })
+
+      // opened in a background tab: wait until someone's looking
+      if (document.hidden)
+        await new Promise((resolve) =>
+          document.addEventListener('visibilitychange', resolve, {
+            signal,
+            once: true,
+          })
+        )
+
+      // the letters are placed by measuring, so the font has to be there
+      const cover = this.querySelector('.cover')!
+      await Promise.race([
+        document.fonts.load(getComputedStyle(cover).font, 'MALIKA PATEL'),
+        this.wait(1500),
+      ])
+      if (this.leaving) return
+      const letters = this.place()
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        await this.wait(STILL_HOLDS)
+        this.classList.add('gone')
+        await this.wait(STILL_FADES)
+        leave()
+        return
+      }
+
+      await this.wait(30)
+      this.classList.add('in')
+      await this.wait(FADES_IN)
+      this.classList.add('together')
+      await this.wait(COMES_TOGETHER)
+      if (this.leaving) return
+      const flock = this.gather(letters)
+      await this.wait(HOLDS)
+      if (this.leaving) return
+      this.flock = flock
+      this.flockEnds = performance.now() + Flock.LASTS
+      flock.start()
+      this.classList.add('gone')
+      await this.wait(DISSOLVES)
+      leave()
+    }
+
+    disconnectedCallback() {
+      this.listeners.abort()
+      this.flock?.stop()
+    }
+
+    wait(ms: number) {
+      return new Promise((resolve) => setTimeout(resolve, ms))
+    }
+
+    /* Lines the letters up with the name on the page, so they finish exactly where
+       it is, then notes how far away each one starts */
+    place() {
+      const letters = [...this.querySelectorAll('span')]
+      const name = document.querySelector('h1.home-name')?.firstChild
+      if (!name) return letters
+      const range = document.createRange()
+      letters.forEach((letter, i) => {
+        range.setStart(name, i)
+        range.setEnd(name, i + 1)
+        const { left, top, width } = range.getBoundingClientRect()
+        const share = (1 - SPREAD) / 2 + (i / (letters.length - 1)) * SPREAD
+        const start = share * window.innerWidth
+        letter.style.left = `${left}px`
+        letter.style.top = `${top}px`
+        letter.style.setProperty('--spread', `${start - left - width / 2}px`)
+      })
+      return letters
+    }
+
+    /* Works out the butterflies while the name is standing still */
+    gather(letters: HTMLElement[]) {
+      const lilies = document.querySelector('bg-spider-lilies')
+      const flock = new Flock(
+        this.querySelector('canvas')!,
+        letters,
+        lilies ? Number(getComputedStyle(lilies).opacity) : 1
+      )
+      flock.prepare()
+      return flock
+    }
+
+    leave() {
+      if (this.leaving) return
+      this.leaving = true
+      this.listeners.abort()
+      this.classList.add('out')
+      const { flock } = this
+      // whether one of the butterflies is on its way to the page
+      document.dispatchEvent(
+        new CustomEvent('intro:leave', { detail: !!flock })
+      )
+      const flockLeft = flock ? this.flockEnds - performance.now() : 0
+      setTimeout(() => this.finish(), Math.max(WIPES, flockLeft))
+    }
+
+    finish() {
+      const reveal = () => document.documentElement.classList.remove('intro')
+      if (!this.flock || !this.isConnected) {
+        reveal()
+        return
+      }
+      const { carried } = this.flock
+      this.flock.stop()
+      document.dispatchEvent(
+        new CustomEvent('intro:butterfly', { detail: carried })
+      )
+      // once the page has drawn it in the same place
+      requestAnimationFrame(() => requestAnimationFrame(reveal))
+    }
+  }
+
+  customElements.define('intro-screen', IntroScreenElement)
+</script>

@@ -1,0 +1,404 @@
+:root {
+  --column: 656.09375px; /* text width; the lilies are placed around it */
+  --font-condensed: var(--font-sans);
+  --home-text: #3a4358;
+
+  /* light mode: a misty blue-grey dawn, with the blue of the lilies */
+  --c-bg: #dde1ea;
+  --c-scrollbar: #b4bccb;
+  --c-scrollbar-hover: #929db2;
+  --c-text: #1e2433;
+  --mist: linear-gradient(#e3e7ee, #dde1ea 45%, #cdd4e0);
+  --lily: #3f56a6;
+  --link: #34498f; /* a touch deeper, so small text stays easy to read */
+}
+
+:root.dark {
+  --home-text: #ccc;
+
+  --c-bg: #050505;
+  --c-scrollbar: #222;
+  --c-scrollbar-hover: #444;
+  --c-text: #fff;
+}
+
+html {
+  scroll-behavior: smooth;
+
+  background-color: var(--c-bg);
+}
+
+/* Light mode: the haze stays put while the page scrolls over it */
+html:not(.dark) body {
+  color: #333c50;
+}
+
+html:not(.dark) body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+
+  background: var(--mist);
+}
+
+/* Light mode: text that's faded back would be too pale to read on the mist */
+html:not(.dark) :is(.op-40, .op-50, .op-60, .op-70):not(:hover) {
+  opacity: 0.85;
+}
+
+/* Dark mode: the faintest text, just bright enough to read easily */
+html.dark .op-50:not(:hover) {
+  opacity: 0.62;
+}
+
+html:not(.dark) .op-50\!:not(:hover) {
+  opacity: 0.85 !important;
+}
+
+/* ...and already faded once by what they're in, or coloured */
+html:not(.dark) a .op-70,
+html:not(.dark) a.op-85\!,
+html:not(.dark) #toc-sidebar ul > li > a {
+  opacity: 1 !important;
+}
+
+html:not(.dark) main .prose a:not(.header-anchor) {
+  opacity: 1 !important;
+}
+
+html:not(.dark) #toc-sidebar {
+  --toc-shown: 0.9;
+}
+
+html:not(.dark) :is(nav, footer, .prose) a:hover {
+  color: var(--link);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+html:has(#bg-rose) {
+  scrollbar-gutter: stable;
+}
+
+body {
+  overflow-x: hidden;
+  overflow-y: scroll;
+}
+
+::selection {
+  background: #8884;
+}
+
+:focus-visible:not(input) {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--c-bg),
+    0 0 0 5px #8884,
+    var(--un-shadow, 0 0 #0000);
+}
+
+/* Homepage headings. The opening letters use the same style as the name, so they
+   can slide into exactly the same place. */
+.home-name {
+  font-size: min(5.2rem, calc((100vw - 3.5rem) / 7.9));
+  font-weight: 100;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+h1.home-name {
+  color: var(--c-text);
+  text-indent: 0.04em; /* balances the space after the last letter */
+}
+
+.home-heading,
+.home .prose h2 {
+  margin: 0 0 3rem;
+
+  color: var(--c-text);
+  font-size: clamp(2.25rem, 7vw, 3.25rem);
+  font-weight: 100;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* NProgress */
+#nprogress {
+  pointer-events: none;
+}
+
+#nprogress .bar {
+  z-index: 50;
+  position: fixed;
+  top: 0;
+  left: 0;
+
+  width: 100%;
+  height: 2px;
+
+  background: #888;
+  opacity: 0.75;
+}
+
+/* Scrollbar */
+@supports (scrollbar-width: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+
+  #nav-panel,
+  #toc-panel,
+  #tag-panel,
+  #toc-sidebar > ul,
+  #tag-sidebar > div {
+    scrollbar-width: none;
+  }
+}
+
+@supports (scrollbar-color: auto) {
+  * {
+    scrollbar-color: var(--c-scrollbar) var(--c-bg);
+  }
+}
+
+/* Slide Enter Animation */
+@keyframes slide-enter {
+  0% {
+    translate: 0 10px;
+    opacity: 0;
+  }
+
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not([data-no-sliding]) .slide-enter,
+  body:not([data-no-sliding])
+    .slide-enter-content
+    > *:not(#desktop-aside):not(#mobile-control) {
+    --enter-initial: 0ms;
+    --enter-stage: 0;
+    animation: slide-enter 1s both 1;
+    animation-delay: calc(
+      var(--enter-initial) + var(--enter-step) * var(--enter-stage)
+    );
+  }
+
+  .slide-enter-content > *:nth-child(1) {
+    --enter-stage: 1 !important;
+  }
+  .slide-enter-content > *:nth-child(2) {
+    --enter-stage: 2 !important;
+  }
+  .slide-enter-content > *:nth-child(3) {
+    --enter-stage: 3 !important;
+  }
+  .slide-enter-content > *:nth-child(4) {
+    --enter-stage: 4 !important;
+  }
+  .slide-enter-content > *:nth-child(5) {
+    --enter-stage: 5 !important;
+  }
+  .slide-enter-content > *:nth-child(6) {
+    --enter-stage: 6 !important;
+  }
+  .slide-enter-content > *:nth-child(7) {
+    --enter-stage: 7 !important;
+  }
+  .slide-enter-content > *:nth-child(8) {
+    --enter-stage: 8 !important;
+  }
+  .slide-enter-content > *:nth-child(9) {
+    --enter-stage: 9 !important;
+  }
+  .slide-enter-content > *:nth-child(10) {
+    --enter-stage: 10 !important;
+  }
+  .slide-enter-content > *:nth-child(11) {
+    --enter-stage: 11 !important;
+  }
+  .slide-enter-content > *:nth-child(12) {
+    --enter-stage: 12 !important;
+  }
+  .slide-enter-content > *:nth-child(13) {
+    --enter-stage: 13 !important;
+  }
+  .slide-enter-content > *:nth-child(14) {
+    --enter-stage: 14 !important;
+  }
+  .slide-enter-content > *:nth-child(15) {
+    --enter-stage: 15 !important;
+  }
+  .slide-enter-content > *:nth-child(16) {
+    --enter-stage: 16 !important;
+  }
+  .slide-enter-content > *:nth-child(17) {
+    --enter-stage: 17 !important;
+  }
+  .slide-enter-content > *:nth-child(18) {
+    --enter-stage: 18 !important;
+  }
+  .slide-enter-content > *:nth-child(19) {
+    --enter-stage: 19 !important;
+  }
+  .slide-enter-content > *:nth-child(20) {
+    --enter-stage: 20 !important;
+  }
+}
+
+/* View Transition API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+.dark::view-transition-old(root) {
+  z-index: 9999;
+}
+
+.dark::view-transition-new(root) {
+  z-index: 1;
+}
+
+/* Panel Animation */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.fade-in {
+  animation: fade-in var(--fade-in-duration, 0.3s) forwards;
+}
+
+.fade-out {
+  animation: fade-out var(--fade-out-duration, 0.3s) forwards;
+}
+
+html:not(.dark) #toc-panel ul > li > a {
+  opacity: 0.85;
+}
+/* Toc */
+#toc-panel ul {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+#toc-sidebar ul > li::before,
+#toc-panel ul > li::before {
+  display: none;
+}
+
+#toc-sidebar ul > li,
+#toc-panel ul > li {
+  padding-left: 0.8rem;
+  margin-top: 0.5em;
+
+  line-height: 1.6em;
+}
+
+#toc-sidebar > ul > li,
+#toc-panel > ul > li {
+  padding-left: 0rem;
+}
+
+#toc-sidebar ul > li > a,
+#toc-panel ul > li > a {
+  display: block;
+  overflow-x: hidden;
+
+  border-bottom: 0px;
+
+  color: var(--c-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  opacity: 0.75;
+
+  transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+#toc-panel ul > li > a {
+  color: inherit;
+  opacity: 0.5;
+}
+
+#toc-sidebar ul > li > a:hover,
+#toc-panel ul > li > a:hover {
+  border-bottom: 0px;
+}
+
+#toc-sidebar [aria-current='true'],
+#toc-panel [aria-current='true'] {
+  opacity: 1;
+}
+
+/* Tag */
+.inner-x-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: none;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+
+/* Skills: room above the heading, then small group headings close to their line */
+.home .prose p + h2 {
+  margin-top: 6rem;
+}
+
+.home .prose h3 {
+  margin: 1.75rem 0 0.25rem;
+
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.home .prose h3 + p {
+  margin: 0;
+}
+
+.home .prose h3 + p + p {
+  margin-top: 2.5rem;
+}
+
+/* the "#" link sits out by the column's edge, far from a centred heading */
+.home .prose h2 > a {
+  display: none;
+}

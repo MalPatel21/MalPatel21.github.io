@@ -1,0 +1,95 @@
+---
+title: Experience
+description: Work experience, leadership and activities
+bgType: false
+ogImage: true
+---
+
+import BaseLayout from '~/layouts/BaseLayout.astro'
+import StandardLayout from '~/layouts/StandardLayout.astro'
+import Role from '~/components/experience/Role.astro'
+
+<BaseLayout
+  title={frontmatter.title}
+  description={frontmatter.description}
+  bgType={frontmatter.bgType}
+  ogImage={frontmatter.ogImage}
+>
+<StandardLayout title={frontmatter.title}>
+<Fragment slot="article">
+
+## Work experience
+
+<Role
+  role="Junior Analyst"
+  org="Cambridgeshire County Council, UK"
+  dates="February 2026 to present"
+>
+
+- Automated a quarterly data process in Python that used to take about a week, cutting the time by 70%.
+- Combine and check data from library, fire and health services for monthly Power BI dashboards, reducing reporting errors by 30%.
+- Mapped noise data by postcode to find problem areas and help target safety work.
+- Present findings and recommendations to senior stakeholders.
+
+</Role>
+
+<Role
+  role="Data Science Intern"
+  org="Lilac Software, US"
+  dates="June 2024 to June 2025"
+>
+
+- Built Python workflows that turned 300-page PDFs into structured data ready for analysis.
+- Used dbt to combine more than 10 Snowflake tables into one data model that was easier to report from.
+- Created and presented over 100 charts for the team and leadership, some of which were used in investor presentations.
+
+</Role>
+
+<Role
+  role="Data Annotation and Collection Lead"
+  org="Intouch Insight, US"
+  dates="February 2022 to June 2022"
+>
+
+- Captured and labelled 3D data with LiDAR to train machine learning models.
+- Trained and supervised a team of 2 to 5 annotators, and checked their work for accuracy.
+
+</Role>
+
+## Leadership and activities
+
+<Role role="Pod Leader" org="Blackstone LaunchPad x Basta">
+
+Mentored interns in software development, data analytics and other tech roles, helping them with their CVs, technical skills, job searches and settling into work. I also completed a LaunchPad internship, with workshops on communication, problem solving and career skills.
+
+</Role>
+
+<Role role="AWS Agentic AI Hackathon" org="Solo participant">
+
+Used AWS to create a team of AI agents that played football against other participants' teams. I wrote the prompts and instructions that shaped how my players behaved, then saw how they held up in matches.
+
+</Role>
+
+<Role role="Welfare Officer" org="Homerton College MCR, University of Cambridge">
+
+Organise inclusive social events for the college's postgraduate community that bring people together, support wellbeing and mental health, and give everyone a fun way to unwind.
+
+</Role>
+
+<Role role="Freelance Artist" org="Redbubble">
+
+Sold more than 600 products featuring my own artwork. I create the designs and market the shop myself, which has taught me how to reach new customers.
+
+</Role>
+
+<Role role="Volunteer" org="HorseAbility">
+
+Cared for the horses and helped riders with disabilities, many of them children, to ride safely and enjoy it.
+
+</Role>
+
+<Role role="Member" org="CamData, Cambridge’s data society" />
+
+</Fragment>
+</StandardLayout>
+</BaseLayout>

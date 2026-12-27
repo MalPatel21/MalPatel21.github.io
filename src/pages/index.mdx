@@ -1,0 +1,27 @@
+---
+title: Malika Patel
+subtitle: Turning data into decisions.
+description: Turning data into decisions.
+bgType: lilies
+ogImage: true
+---
+
+import BaseLayout from '~/layouts/BaseLayout.astro'
+import Hero from '~/components/home/Hero.astro'
+import ProjectList from '~/components/home/ProjectList.astro'
+import RenderPage from '~/components/views/RenderPage.astro'
+
+<BaseLayout
+  title={frontmatter.title}
+  description={frontmatter.description}
+  bgType={frontmatter.bgType}
+  ogImage={frontmatter.ogImage}
+>
+  <article class="home mx-auto max-w-[--column]">
+    <Hero title={frontmatter.title} subtitle={frontmatter.subtitle} />
+    <ProjectList />
+    <section class="prose pt-28 pb-24">
+      <RenderPage collectionType="home" id="index" />
+    </section>
+  </article>
+</BaseLayout>

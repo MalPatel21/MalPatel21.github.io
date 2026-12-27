@@ -1,0 +1,200 @@
+---
+/*
+ * Dots with a line through each for its range, against a dashed line to compare them
+ * with. Matches BarChart. Every value is written out, so it reads without the colour.
+ */
+interface Props {
+  title: string
+  from: number // where the scale starts and ends
+  to: number
+  line: { at: number; label: string }
+  dots: {
+    label: string
+    value: number
+    low: number
+    high: number
+    muted?: boolean // grey
+  }[]
+  note?: string
+}
+
+const { title, from, to, line, dots, note } = Astro.props
+
+const place = (value: number) =>
+  `${(((value - from) / (to - from)) * 100).toFixed(2)}%`
+const STEP = 0.05
+const ticks = Array.from(
+  { length: Math.round((to - from) / STEP) + 1 },
+  (_, i) => from + i * STEP
+)
+---
+
+<figure class="range-chart">
+  <figcaption>{title}</figcaption>
+  <div class="plot">
+    <div class="line-label" style={`left: ${place(line.at)}`}>{line.label}</div>
+    <div class="line" style={`left: ${place(line.at)}`}></div>
+    {
+      dots.map(({ label, value, low, high, muted }) => (
+        <div class:list={['row', { muted }]}>
+          <div class="label">
+            {label}
+            <span class="value">
+              {value.toFixed(2)} ({low.toFixed(2)} to {high.toFixed(2)})
+            </span>
+          </div>
+          <div class="track">
+            <div
+              class="range"
+              style={`left: ${place(low)}; right: calc(100% - ${place(high)})`}
+            />
+            <div class="dot" style={`left: ${place(value)}`} />
+          </div>
+        </div>
+      ))
+    }
+  </div>
+  <div class="scale" aria-hidden="true">
+    {
+      ticks.map((tick) => (
+        <span style={`left: ${place(tick)}`}>{tick.toFixed(2)}</span>
+      ))
+    }
+  </div>
+  {note && <p class="note">{note}</p>}
+</figure>
+
+<style>
+  .range-chart {
+    --accent: #961c22; /* the lilies' petals */
+    --muted: #7a7a7a;
+
+    margin: 2.5rem 0;
+
+    color: var(--fg);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  :global(html:not(.dark)) .range-chart {
+    --accent: var(--lily);
+    --muted: #7b8394;
+  }
+
+  .range-chart figcaption {
+    margin: 0 0 1.25rem;
+
+    color: var(--fg-deeper);
+    font-size: 1rem;
+    text-align: left;
+  }
+
+  .plot {
+    position: relative;
+
+    padding-top: 1.75rem;
+    margin: 0 1rem;
+  }
+
+  .line {
+    position: absolute;
+    top: 1.5rem;
+    bottom: 0;
+
+    border-left: 1px dashed var(--fg-light);
+  }
+
+  .line-label {
+    position: absolute;
+    top: 0;
+
+    color: var(--fg-light);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+
+    transform: translateX(-50%);
+  }
+
+  .row {
+    --color: var(--accent);
+
+    padding-bottom: 0.75rem;
+  }
+
+  .row.muted {
+    --color: var(--muted);
+  }
+
+  .label {
+    margin-left: -1rem;
+  }
+
+  .value {
+    margin-left: 0.5rem;
+
+    color: var(--fg-deeper);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* on its own line, clear of the dashed one */
+  @media (max-width: 639px) {
+    .value {
+      display: block;
+      margin-left: 0;
+    }
+  }
+
+  .track {
+    position: relative;
+
+    height: 1.5rem;
+  }
+
+  .range {
+    position: absolute;
+    top: calc(50% - 1px);
+
+    height: 2px;
+
+    background: var(--color);
+
+    print-color-adjust: exact;
+  }
+
+  .dot {
+    position: absolute;
+    top: 50%;
+
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+
+    background: var(--color);
+
+    transform: translate(-50%, -50%);
+    print-color-adjust: exact;
+  }
+
+  .scale {
+    position: relative;
+
+    height: 1.25rem;
+    margin: 0.5rem 1rem 0;
+
+    color: var(--fg-light);
+    font-size: 0.75rem;
+  }
+
+  .scale span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+
+  .range-chart .note {
+    margin: 0.75rem 0 0;
+
+    color: var(--fg-light);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+</style>

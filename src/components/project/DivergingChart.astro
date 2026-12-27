@@ -1,0 +1,193 @@
+---
+/*
+ * Bars either side of zero: the accent colour above it, grey below. Matches BarChart,
+ * and every bar has its name and value written beside it.
+ */
+interface Props {
+  title: string
+  to: number // the scale runs from minus this to this
+  step: number
+  bars: { label: string; value: number }[]
+  note?: string // small text underneath
+}
+
+const { title, to, step, bars, note } = Astro.props
+
+const place = (value: number) => `${((value + to) / (2 * to)) * 100}%`
+const show = (value: number, digits: number) =>
+  value.toFixed(digits).replace('-', '−')
+const ticks = Array.from(
+  { length: Math.round((2 * to) / step) + 1 },
+  (_, i) => Math.round((i * step - to) * 100) / 100
+)
+---
+
+<figure class="diverging-chart">
+  <figcaption>{title}</figcaption>
+  <div class="rows">
+    <div class="zero"></div>
+    {
+      bars.map(({ label, value }) => (
+        <div class:list={['row', { negative: value < 0 }]}>
+          <div class="label">{label}</div>
+          <div class="plot">
+            <div
+              class="bar"
+              style={`left: ${place(Math.min(value, 0))}; width: ${(Math.abs(value) / (2 * to)) * 100}%`}
+            />
+            <div class="value" style={`left: ${place(value)}`}>
+              {show(value, 2)}
+            </div>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+  <div class="scale" aria-hidden="true">
+    {
+      ticks.map((tick) => (
+        <span style={`left: ${place(tick)}`}>
+          {tick === 0 ? '0' : show(tick, 1)}
+        </span>
+      ))
+    }
+  </div>
+  {note && <p class="note">{note}</p>}
+</figure>
+
+<style>
+  .diverging-chart {
+    --accent: #961c22; /* the lilies' petals */
+    --muted: #5e5e5e;
+    --label-room: 7rem;
+    --side: 1rem; /* for the ends of the scale */
+
+    margin: 2.5rem 0;
+
+    color: var(--fg);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  :global(html:not(.dark)) .diverging-chart {
+    --accent: var(--lily);
+    --muted: #7b8394;
+  }
+
+  .diverging-chart figcaption {
+    margin: 0 0 1.25rem;
+
+    color: var(--fg-deeper);
+    font-size: 1rem;
+    text-align: left;
+  }
+
+  .rows,
+  .scale {
+    position: relative;
+
+    margin: 0 var(--side) 0 var(--label-room);
+  }
+
+  .zero {
+    position: absolute;
+    top: -0.25rem;
+    bottom: -0.25rem;
+    left: 50%;
+
+    border-left: 1px solid var(--fg-light);
+  }
+
+  .row {
+    position: relative;
+
+    padding: 0.4rem 0;
+  }
+
+  /* beside the bars, so nothing crosses the zero line */
+  .label {
+    position: absolute;
+    top: 50%;
+    left: calc(-1 * var(--label-room));
+
+    transform: translateY(-50%);
+  }
+
+  .plot {
+    position: relative;
+
+    height: 0.8rem;
+  }
+
+  .bar {
+    position: absolute;
+    top: 0;
+
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+
+    background: var(--accent);
+
+    print-color-adjust: exact;
+  }
+
+  .negative .bar {
+    border-radius: 4px 0 0 4px;
+
+    background: var(--muted);
+  }
+
+  .value {
+    position: absolute;
+    top: 50%;
+
+    padding: 0 0.5rem;
+
+    color: var(--fg-deeper);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    transform: translateY(-50%);
+  }
+
+  .negative .value {
+    transform: translate(-100%, -50%);
+  }
+
+  .scale {
+    height: 1.25rem;
+    margin-top: 0.5rem;
+
+    color: var(--fg-light);
+    font-size: 0.75rem;
+  }
+
+  .scale span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+
+  .diverging-chart .note {
+    margin: 0.75rem 0 0;
+
+    color: var(--fg-light);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  /* names above the bars, clear of the longest one's value */
+  @media (max-width: 639px) {
+    .diverging-chart {
+      --label-room: 1rem;
+    }
+
+    .label {
+      position: static;
+
+      width: max-content;
+      margin: 0 0 0.25rem -1rem;
+
+      transform: none;
+    }
+  }
+</style>

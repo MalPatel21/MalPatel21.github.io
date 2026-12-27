@@ -1,0 +1,88 @@
+---
+/*
+ * Buttons at the end of a project: the full report and the code, in a new tab.
+ * The report's button is left out if its file isn't in `public/`.
+ */
+import { existsSync } from 'node:fs'
+
+import { withBasePath } from '~/utils/path'
+
+interface Props {
+  report?: string // its address on the site, a PDF, a web page or a picture
+  reportText?: string // the button's words, if it isn't a report
+  hideReport?: boolean // keeps its button off the page, even once the file is there
+  code?: string
+  codeText?: string
+  hideCode?: boolean
+}
+
+const {
+  report,
+  reportText,
+  hideReport = false,
+  code,
+  codeText = 'Code on GitHub',
+  hideCode = false,
+} = Astro.props
+
+const links = [
+  report &&
+    !hideReport &&
+    existsSync(`public${report}`) && {
+      text:
+        reportText ??
+        (report.endsWith('.pdf') ? 'Full report (PDF)' : 'Full report'),
+      href: withBasePath(report),
+    },
+  code && !hideCode && { text: codeText, href: code },
+].filter((link) => !!link)
+---
+
+{
+  links.length > 0 && (
+    <div class="links">
+      {links.map(({ text, href }) => (
+        <a class="button" {href} target="_blank" rel="noopener">
+          {text}
+          <span class="sr-only"> (opens in a new tab)</span>
+        </a>
+      ))}
+    </div>
+  )
+}
+
+<style>
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 3rem;
+  }
+
+  .links .button {
+    padding: 0.75rem 1.5rem;
+    border: 1px solid #8888;
+
+    color: var(--c-text);
+    font-size: 0.9375rem;
+
+    transition:
+      background-color 0.3s,
+      color 0.3s;
+  }
+
+  .links .button:hover {
+    background: var(--c-text);
+    color: var(--c-bg);
+  }
+
+  :global(html:not(.dark)) .links .button {
+    border-color: var(--lily);
+    color: var(--link);
+  }
+
+  :global(html:not(.dark)) .links .button:hover {
+    background: var(--lily);
+    color: #fff;
+  }
+</style>

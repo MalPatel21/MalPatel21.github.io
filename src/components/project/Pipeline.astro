@@ -1,0 +1,103 @@
+---
+/* Steps joined by arrows: across the page, or down it on phones. */
+interface Props {
+  steps: string[]
+}
+
+const { steps } = Astro.props
+---
+
+<ol class="pipeline">
+  {steps.map((step) => <li>{step}</li>)}
+</ol>
+
+<style>
+  .pipeline {
+    --line: #8889;
+    --gap: 1.75rem; /* the arrow's length */
+
+    display: flex;
+    gap: var(--gap);
+    padding: 0;
+    margin: 2rem 0;
+
+    list-style: none;
+  }
+
+  .pipeline li {
+    position: relative;
+
+    display: grid;
+    flex: 1;
+    place-items: center;
+    padding: 0.75rem 0.5rem;
+    border: 1px solid var(--line);
+    margin: 0;
+
+    color: var(--fg-deep);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .pipeline li::before {
+    content: none;
+  }
+
+  /* the arrow to the next step: its line, then its head */
+  .pipeline li:not(:last-child)::before,
+  .pipeline li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+  }
+
+  .pipeline li:not(:last-child)::before {
+    top: 50%;
+    left: calc(100% + 5px);
+
+    width: calc(var(--gap) - 10px);
+    height: 0;
+    border: 0;
+    border-top: 1px solid var(--fg-light);
+    margin: 0;
+    border-radius: 0;
+
+    background: none;
+    transform: none;
+  }
+
+  .pipeline li:not(:last-child)::after {
+    top: calc(50% - 3px);
+    left: calc(100% + var(--gap) - 12px);
+
+    width: 7px;
+    height: 7px;
+    border: solid var(--fg-light);
+    border-width: 1px 1px 0 0;
+
+    transform: rotate(45deg);
+  }
+
+  @media (max-width: 639px) {
+    .pipeline {
+      flex-direction: column;
+    }
+
+    .pipeline li:not(:last-child)::before {
+      top: calc(100% + 5px);
+      left: 50%;
+
+      width: 0;
+      height: calc(var(--gap) - 10px);
+      border: 0;
+      border-left: 1px solid var(--fg-light);
+    }
+
+    .pipeline li:not(:last-child)::after {
+      top: calc(100% + var(--gap) - 12px);
+      left: calc(50% - 3px);
+
+      transform: rotate(135deg);
+    }
+  }
+</style>

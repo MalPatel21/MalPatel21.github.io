@@ -1,0 +1,45 @@
+# build output
+dist/
+
+# generated types
+.astro/
+
+# dependencies
+node_modules/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# environment variables
+.env
+.env.*
+
+# macOS-specific files
+.DS_Store
+
+# jetbrains setting folder
+.idea/
+
+# eslint cache
+.eslintcache
+
+# vibe coding tools
+.agent/
+.cursor/
+.windsurf/
+.codex/
+.claude/
+
+# local archive
+.local/
+
+# private: never published
+drafts/
+IMG_*
+*.[hH][eE][iI][cC]
+src/content/photos/*
+!src/content/photos/*.webp
+!src/content/photos/data.json

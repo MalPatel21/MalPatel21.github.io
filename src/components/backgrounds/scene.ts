@@ -24,6 +24,19 @@ export const scene = {
   shrink: 1,
 }
 
+/** How tall the window is with a phone's address bar hidden, whether or not it is now.
+ *  So the scene keeps its size as the bar comes and goes. */
+export const screenHeight = () =>
+  document.getElementById('lily-scene')?.offsetHeight || window.innerHeight
+
+/** How far the scene carries on below the window, in px. */
+export const belowScreen = () =>
+  parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue(
+      '--below-screen'
+    )
+  ) || 0
+
 /** The homepage's text column, which the lilies are planted around on every page. */
 export function homeColumn() {
   const width = document.documentElement.clientWidth
@@ -74,14 +87,15 @@ export function shrinkToFit(reach: number, tall: number, phone: boolean) {
 
 /**
  * Draws a scene that stands along the bottom of the window. When it's smaller, each
- * half keeps to its own bottom corner.
+ * half keeps to its own bottom corner. `below` is how far it carries on underneath.
  */
 export function drawShrunk(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   shrink: number,
-  draw: () => void
+  draw: () => void,
+  below = 0
 ) {
   if (shrink === 1) {
     draw()
@@ -93,7 +107,7 @@ export function drawShrunk(
     ctx.scale(shrink, shrink)
     ctx.translate(-corner, -height)
     ctx.beginPath()
-    ctx.rect(corner / 2, 0, width / 2, height)
+    ctx.rect(corner / 2, 0, width / 2, height + below / shrink)
     ctx.clip()
     draw()
     ctx.restore()

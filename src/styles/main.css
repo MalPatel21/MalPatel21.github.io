@@ -3,12 +3,22 @@
   --font-condensed: var(--font-sans);
   --home-text: #3a4358;
 
+  /* The background is as tall as the window gets, with a phone's address bar hidden,
+     and stands on the bottom. It carries on this far below, so the bar moving never
+     uncovers a gap. */
+  --screen: 100vh;
+  --below-screen: 120px;
+
   /* light mode: a misty blue-grey dawn, with the blue of the lilies */
   --c-bg: #dde1ea;
   --c-scrollbar: #b4bccb;
   --c-scrollbar-hover: #929db2;
   --c-text: #1e2433;
-  --mist: linear-gradient(#e3e7ee, #dde1ea 45%, #cdd4e0);
+  --ground: #cdd4e0; /* the page's base, matching the bottom of the mist */
+  --mist:
+    linear-gradient(#e3e7ee, #dde1ea 45%, var(--ground)) 0 0 / 100%
+      var(--screen) no-repeat,
+    var(--ground);
   --lily: #3f56a6;
   --link: #34498f; /* a touch deeper, so small text stays easy to read */
 }
@@ -17,15 +27,22 @@
   --home-text: #ccc;
 
   --c-bg: #050505;
+  --ground: #050505;
   --c-scrollbar: #222;
   --c-scrollbar-hover: #444;
   --c-text: #fff;
 }
 
+@supports (height: 100lvh) {
+  :root {
+    --screen: 100lvh;
+  }
+}
+
 html {
   scroll-behavior: smooth;
 
-  background-color: var(--c-bg);
+  background-color: var(--ground);
 }
 
 /* Light mode: the haze stays put while the page scrolls over it */
@@ -36,8 +53,12 @@ html:not(.dark) body {
 html:not(.dark) body::before {
   content: '';
   position: fixed;
-  inset: 0;
+  right: 0;
+  bottom: calc(-1 * var(--below-screen));
+  left: 0;
   z-index: -2;
+
+  height: calc(var(--screen) + var(--below-screen));
 
   background: var(--mist);
 }

@@ -7,7 +7,7 @@
 ---
 
 <bg-spider-lilies
-  class="z--1 fixed bottom-0 left-0 right-0 pointer-events-none print:hidden"
+  class="z--1 fixed left-0 right-0 pointer-events-none print:hidden"
   aria-hidden="true"
 >
   <canvas class="block"></canvas>
@@ -15,6 +15,10 @@
 </bg-spider-lilies>
 
 <style>
+  bg-spider-lilies {
+    bottom: calc(-1 * var(--below-screen));
+  }
+
   /* faint on phones, where the text runs close to them */
   @media (max-width: 767px) {
     bg-spider-lilies {
@@ -29,9 +33,11 @@
   import {
     SCENE_CHANGE,
     SCENE_SHRINK,
+    belowScreen,
     drawShrunk,
     homeColumn,
     scene,
+    screenHeight,
     shrinkToFit,
   } from './scene'
   import { BLUE, ICE, RED, drawLilyHead, randomFrom } from './spider-lily'
@@ -155,6 +161,8 @@
   const SHRINKS_OVER = 250 // ms, roughly, to fit beside a wider page
   const SCROLL_STARTLES = 30 // px down the page before the butterfly flies off
 
+  const MEADOW_ROWS = 9 // px between the rows of grass under the window
+
   const PARTICLES = 12
   const PETALS = 9 // across the whole window, though none show over the text
   const PARTICLE_FADE = 110 // they fade out over this distance before the text, in px
@@ -252,7 +260,8 @@
 
       let width = 0
       let height = 0 // of the strip along the bottom, not the whole window
-      let windowHeight = 0
+      let windowHeight = 0 // with a phone's address bar hidden
+      let below = 0 // how far the plants carry on under the window
       let dpr = 1
       let textLeft = 0
       let textRight = 0
@@ -261,6 +270,8 @@
       let particles: Particle[] = []
       let petals: Petal[] = []
       let look = DARK
+      let meadow: HTMLCanvasElement | null = null // see `drawMeadow`
+      let meadowIn = look
       let phone = false
       let started = false
       let shrinkTo = 1 // see `scene.shrink`
@@ -278,7 +289,9 @@
       const fit = () => {
         corner = null
         width = document.documentElement.clientWidth
-        windowHeight = window.innerHeight
+        windowHeight = screenHeight()
+        below = belowScreen()
+        meadow = null
         dpr = min(window.devicePixelRatio || 1, 2)
         const text = homeColumn()
         textLeft = text.left - TEXT_GAP
@@ -292,9 +305,9 @@
         const tallest = max(...lilies.map((l) => l.height + l.size * 3.4))
         height = round(min(windowHeight, max(tallest, windowHeight * 0.6)))
         canvas.style.width = `${width}px`
-        canvas.style.height = `${height}px`
+        canvas.style.height = `${height + below}px`
         canvas.width = round(width * dpr)
-        canvas.height = round(height * dpr)
+        canvas.height = round((height + below) * dpr)
 
         const random = randomFrom(11)
         particles = Array.from({ length: phone ? 6 : PARTICLES }, () => ({
@@ -476,6 +489,51 @@
         ctx.globalAlpha = 1
       }
 
+      /* The grass under the bottom of the window, which only shows for a moment as a
+         phone's address bar moves. It stands still, so it's drawn once and kept. */
+      const drawMeadow = () => {
+        if (!below) return
+        if (!meadow || meadowIn !== look) {
+          meadow = document.createElement('canvas')
+          meadow.width = canvas.width
+          meadow.height = round(below * dpr)
+          meadowIn = look
+          const pen = meadow.getContext('2d')!
+          pen.scale(dpr, dpr)
+          // the ground deepens gradually, so there's no edge where it starts
+          const ground = pen.createLinearGradient(0, 0, 0, below)
+          ground.addColorStop(0, `${look.grass}00`)
+          ground.addColorStop(0.6, look.grass)
+          pen.fillStyle = ground
+          pen.globalAlpha = look.grassMiddle * 0.3
+          pen.fillRect(0, 0, width, below)
+          pen.fillStyle = look.grass
+          const random = randomFrom(61)
+          for (let foot = MEADOW_ROWS; foot < below + 60; foot += MEADOW_ROWS)
+            for (const [layer, blades] of grass.entries()) {
+              pen.globalAlpha =
+                (look.grassLayers[layer] ?? look.grassMiddle) * 0.5
+              pen.beginPath()
+              for (const { x, height: tall, width: wide, lean } of blades) {
+                if (random() < 0.4) continue
+                const from = x + (random() - 0.5) * 24
+                const long = min(tall, 34) * (0.7 + random() * 0.5)
+                const y = foot + random() * MEADOW_ROWS
+                pen.moveTo(from - wide / 2, y)
+                pen.quadraticCurveTo(
+                  from + long * lean * 0.25,
+                  y - long * 0.58,
+                  from + long * lean,
+                  y - long
+                )
+                pen.lineTo(from + wide / 2, y)
+              }
+              pen.fill()
+            }
+        }
+        ctx.drawImage(meadow, 0, height, width, below / scene.shrink)
+      }
+
       const drawLily = (lily: Lily, time: number, strength: number) => {
         const risen = smooth((time - lily.delay) / STEM_RISES)
         if (!risen) return
@@ -499,7 +557,8 @@
         ctx.strokeStyle = stem
         ctx.lineWidth = max(1, lily.size * 0.068)
         ctx.beginPath()
-        ctx.moveTo(lily.x, height)
+        ctx.moveTo(lily.x, height + min(below, 12)) // into the grass underneath
+        ctx.lineTo(lily.x, height)
         ctx.bezierCurveTo(
           lowX,
           height - tall * 0.35,
@@ -594,13 +653,19 @@
 
       const draw = (time: number, strength: number) => {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-        ctx.clearRect(0, 0, width, height)
-        drawShrunk(ctx, width, height, scene.shrink, () =>
-          drawScene(time, strength)
+        ctx.clearRect(0, 0, width, height + below)
+        drawShrunk(
+          ctx,
+          width,
+          height,
+          scene.shrink,
+          () => drawScene(time, strength),
+          below
         )
       }
 
       const drawScene = (time: number, strength: number) => {
+        drawMeadow()
         drawGrass(look.grassLayers.length, time, strength)
         drawGrass(0, time, strength)
         drawGrass(1, time, strength)
@@ -869,10 +934,8 @@
         () => {
           clearTimeout(this.resizeTimer)
           this.resizeTimer = window.setTimeout(() => {
-            // phones resize slightly as their address bar hides
-            const sameWidth = width === document.documentElement.clientWidth
-            if (sameWidth && Math.abs(window.innerHeight - windowHeight) < 120)
-              return
+            // an address bar coming or going only changes the height
+            if (width === document.documentElement.clientWidth) return
             if (!started) return
             fit()
             fitToPage()

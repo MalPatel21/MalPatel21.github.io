@@ -31,6 +31,7 @@
   import {
     SCENE_CHANGE,
     SCENE_SHRINK,
+    belowScreen,
     drawShrunk,
     homeColumn,
     scene,
@@ -125,6 +126,7 @@
       let fadeOver = 0 // how gradually they fade out before that
       let phone = false
       let plantsOpacity = 1
+      const below = belowScreen()
       let nextIn = 0 // seconds until another may light up
       let strayIn = 0 // seconds until one goes up high, or comes back
       let last = 0
@@ -337,12 +339,13 @@
         lightCtx.fillStyle = pool
         lightCtx.fillRect(0, 0, size, size)
         lightCtx.globalCompositeOperation = 'destination-in'
-        // both canvases sit on the bottom of the window
+        // both stand on the bottom of the window, though the plants carry on below it
         const scale = plants.width / width
+        const ground = plants.height - below * scale
         lightCtx.drawImage(
           plants,
           (x - reach) * scale,
-          plants.height - (up + reach) * scale,
+          ground - (up + reach) * scale,
           reach * 2 * scale,
           reach * 2 * scale,
           0,
@@ -435,6 +438,12 @@
       window.addEventListener(
         'resize',
         () => {
+          // an address bar coming or going only changes the height
+          const sameWidth = width === document.documentElement.clientWidth
+          if (sameWidth) {
+            update()
+            return
+          }
           if (scene.mode !== 'live') {
             // they'd be in the wrong places, so none until the homepage
             copy = null

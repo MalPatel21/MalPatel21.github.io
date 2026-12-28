@@ -73,7 +73,7 @@ const [firstName] = SITE.title.split(' ')
 
   .cover {
     position: absolute;
-    inset: 0;
+    inset: 0 0 calc(-1 * var(--below-screen));
 
     background: #050505;
     color: #fafafa;
@@ -189,7 +189,12 @@ const [firstName] = SITE.title.split(' ')
       const leave = () => this.leave()
       this.addEventListener('click', leave, { signal })
       window.addEventListener('keydown', leave, { signal })
-      window.addEventListener('resize', leave, { signal })
+      const width = window.innerWidth
+      const turned = () => {
+        // an address bar coming or going only changes the height
+        if (window.innerWidth !== width) leave()
+      }
+      window.addEventListener('resize', turned, { signal })
       // the page stays put underneath
       const skip = (event: Event) => {
         event.preventDefault()

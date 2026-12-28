@@ -33,8 +33,12 @@ const { mode } = Astro.props
     --dimmed: 0.42;
 
     position: fixed;
-    inset: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     z-index: -1;
+
+    height: var(--screen);
 
     pointer-events: none;
     transition:
@@ -48,7 +52,11 @@ const { mode } = Astro.props
 
   .beside-text {
     position: fixed;
-    inset: 0;
+    right: 0;
+    bottom: calc(-1 * var(--below-screen));
+    left: 0;
+
+    height: calc(var(--screen) + var(--below-screen));
   }
 
   #lily-scene[data-mode='still'] {

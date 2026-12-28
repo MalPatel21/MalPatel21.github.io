@@ -25,7 +25,7 @@ const stars = Array.from({ length: STARS }, (_, i) => ({
 ---
 
 <bg-night-sky
-  class="z--1 fixed inset-0 pointer-events-none print:hidden"
+  class="z--1 fixed bottom-0 left-0 right-0 pointer-events-none print:hidden"
   aria-hidden="true"
 >
   <svg class="stars" width="100%" height="100%">
@@ -72,6 +72,8 @@ const stars = Array.from({ length: STARS }, (_, i) => ({
     /* half the text column, plus a little space */
     --text: calc(var(--column) / 2 + 24px);
 
+    height: var(--screen);
+
     fill: #e8e6e3;
   }
 
@@ -112,12 +114,14 @@ const stars = Array.from({ length: STARS }, (_, i) => ({
      the far range moves further, so the two drift apart slightly. */
   img {
     position: absolute;
-    bottom: 0;
+    bottom: calc(-1 * var(--below-screen));
     left: 50%;
 
+    box-sizing: content-box;
     width: max(100%, 900px);
     max-width: none;
     height: auto;
+    border-bottom: var(--below-screen) solid #050505; /* as at their foot */
 
     opacity: calc(0.4 + 0.6 * var(--rise, 0));
     transform: translate(-50%, calc((1 - var(--rise, 0)) * var(--lowered)));
@@ -128,11 +132,13 @@ const stars = Array.from({ length: STARS }, (_, i) => ({
   }
 
   .far {
-    --lowered: 42%;
+    --lowered: calc(
+      42% - 0.42 * var(--below-screen)
+    ); /* of the picture itself */
   }
 
   .near {
-    --lowered: 34%;
+    --lowered: calc(34% - 0.34 * var(--below-screen));
   }
 
   :global(html:not(.dark)) .stars {
@@ -152,7 +158,12 @@ const stars = Array.from({ length: STARS }, (_, i) => ({
 
   /* they're painted for the dark page, and sink into the mist in light mode */
   :global(html:not(.dark)) img {
-    mask-image: linear-gradient(#000 35%, #0005 85%);
+    --picture: calc(100% - var(--below-screen));
+
+    mask-image: linear-gradient(
+      #000 calc(var(--picture) * 0.35),
+      #0005 calc(var(--picture) * 0.85)
+    );
   }
 
   :global(html:not(.dark)) .far {
@@ -173,7 +184,7 @@ const stars = Array.from({ length: STARS }, (_, i) => ({
 </style>
 
 <script>
-  import { SCENE_CHANGE, scene } from './scene'
+  import { SCENE_CHANGE, scene, screenHeight } from './scene'
 
   const FADES_OVER = 1.3 // window heights of scrolling
   const LAYER_FADES_OVER = 0.6 // share of that each part takes
@@ -189,8 +200,9 @@ const stars = Array.from({ length: STARS }, (_, i) => ({
 
       const ranges = this.querySelectorAll('img')
 
+      let tall = screenHeight()
       const show = (scrolled: number) => {
-        const night = scrolled / (window.innerHeight * FADES_OVER)
+        const night = scrolled / (tall * FADES_OVER)
         // nothing to twinkle until the stars are out
         this.classList.toggle('night', night > 0)
         for (const mountains of ranges)
@@ -209,7 +221,18 @@ const stars = Array.from({ length: STARS }, (_, i) => ({
       this.cleanup = new AbortController()
       const { signal } = this.cleanup
       window.addEventListener('scroll', update, { signal, passive: true })
-      window.addEventListener('resize', update, { signal })
+      let width = window.innerWidth
+      window.addEventListener(
+        'resize',
+        () => {
+          // an address bar coming or going only changes the height
+          if (width === window.innerWidth) return
+          width = window.innerWidth
+          tall = screenHeight()
+          update()
+        },
+        { signal }
+      )
       document.addEventListener(SCENE_CHANGE, update, { signal })
       show(scene.mode === 'live' ? window.scrollY : 0)
     }

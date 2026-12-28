@@ -71,6 +71,9 @@ const newTab = { target: '_blank', rel: 'noopener noreferrer' }
 <style>
   .groups {
     --ground-glow: #050505;
+    --heading: #c8c8c8;
+    --row-title: #f2f2f2;
+    --soft: #a6a6a6;
 
     max-width: 56.25rem;
     margin: 0 auto;
@@ -84,7 +87,10 @@ const newTab = { target: '_blank', rel: 'noopener noreferrer' }
 
   :global(html:not(.dark)) .groups {
     --ground-glow: #dbe0ea;
-    --others: 0.9; /* the rows not pointed at: any fainter is hard to read */
+    --heading: #262f49;
+    --row-title: #22347c;
+    --soft: #434d66;
+    --others: 0.92; /* the rows not pointed at: any fainter is hard to read */
   }
 
   /* the back link and the footer start at the same left edge as the projects */
@@ -104,10 +110,21 @@ const newTab = { target: '_blank', rel: 'noopener noreferrer' }
   h2 {
     margin-bottom: 0.75rem;
 
-    color: var(--quiet);
-    font-size: 0.8125rem;
+    color: var(--heading);
+    font-size: 1.0625rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
+  }
+
+  h2::after {
+    content: '';
+    display: block;
+
+    width: 2.5rem;
+    height: 1px;
+    margin-top: 0.75rem;
+
+    background: var(--lily-line);
   }
 
   li + li {
@@ -132,7 +149,7 @@ const newTab = { target: '_blank', rel: 'noopener noreferrer' }
     display: grid;
     grid-template-columns: 2fr 1fr;
     column-gap: 3rem;
-    align-items: baseline;
+    align-items: start;
   }
 
   .title,
@@ -141,21 +158,31 @@ const newTab = { target: '_blank', rel: 'noopener noreferrer' }
   }
 
   .title {
-    font-size: 1.25rem;
+    font-size: 1.375rem;
     line-height: 1.4;
   }
 
   .desc {
-    margin-top: 0.5rem;
+    margin-top: 0.75rem;
 
-    color: var(--home-text);
+    color: var(--soft);
+    font-size: 0.9375rem;
     line-height: 1.7;
+  }
+
+  /* puts the tops of its letters level with the tops of the title's */
+  .project-tools {
+    margin-top: 0.12rem;
   }
 
   @media (max-width: 639px) {
     .lifts {
       grid-template-columns: 1fr;
       row-gap: 0.5rem;
+    }
+
+    .project-tools {
+      margin-top: 0;
     }
   }
 </style>

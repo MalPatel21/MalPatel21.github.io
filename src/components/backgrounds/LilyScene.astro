@@ -15,20 +15,98 @@ interface Props {
 const { mode } = Astro.props
 ---
 
-<div
-  id="lily-scene"
-  data-mode={mode}
-  data-astro-transition-persist="lily-scene"
-  aria-hidden="true"
->
-  <NightSky />
-  <div class="beside-text">
-    <SpiderLilies />
-    <Fireflies />
+<div class="backdrop" aria-hidden="true">
+  {
+    /* set here because the build merges it into `animation`, which browsers then reject */
+  }
+  <div class="held" style="animation-timeline: scroll(root block)">
+    <div class="mist"></div>
+    <div
+      id="lily-scene"
+      data-mode={mode}
+      data-astro-transition-persist="lily-scene"
+      aria-hidden="true"
+    >
+      <NightSky />
+      <div class="beside-text">
+        <SpiderLilies />
+        <Fireflies />
+      </div>
+    </div>
   </div>
 </div>
 
 <style>
+  .backdrop,
+  .held {
+    display: contents;
+  }
+
+  .mist {
+    display: none;
+  }
+
+  /* iPhones: Safari never draws anything `fixed` behind its floating address bar, which
+     leaves an empty strip there, but it does draw the page itself. So here the scene is
+     part of the page, moved down by exactly as much as the page has scrolled. That
+     keeps it still, measured from the top of the screen, which the bar never moves. */
+  @supports (-webkit-touch-callout: none) and (animation-timeline: scroll()) {
+    .backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+
+      display: block;
+      overflow: clip;
+
+      pointer-events: none;
+    }
+
+    /* the page ends above the bar, so the grass sinks into the page's own colour */
+    .backdrop::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+
+      height: 5rem;
+
+      background: linear-gradient(transparent, var(--ground));
+    }
+
+    /* what's `fixed` inside this is placed within it */
+    .held {
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+
+      display: block;
+      height: var(--screen);
+
+      will-change: transform;
+      animation: hold linear both;
+      animation-range: 0px 40000px; /* longer than any page */
+    }
+
+    :global(html:not(.dark)) .mist {
+      position: absolute;
+      inset: 0 0 calc(-1 * var(--below-screen));
+      z-index: -2; /* behind the scene, which is at -1 */
+
+      display: block;
+
+      background: var(--mist);
+    }
+  }
+
+  @keyframes hold {
+    to {
+      transform: translateY(40000px);
+    }
+  }
+
   #lily-scene {
     --dimmed: 0.42;
 

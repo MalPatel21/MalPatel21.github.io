@@ -39,6 +39,19 @@
   }
 }
 
+/* iPhones: see `.backdrop` in LilyScene.astro. The plants stand just above the address
+   bar at its tallest, so they're never behind it, and the grass carries on under it. */
+@supports (-webkit-touch-callout: none) and (animation-timeline: scroll()) {
+  :root {
+    --screen: 100svh;
+    --below-screen: 240px;
+  }
+
+  html:not(.dark) body::before {
+    content: none !important;
+  }
+}
+
 html {
   scroll-behavior: smooth;
 

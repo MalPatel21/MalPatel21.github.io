@@ -37,6 +37,7 @@
     drawShrunk,
     homeColumn,
     scene,
+    screenBottom,
     screenHeight,
     shrinkToFit,
   } from './scene'
@@ -484,6 +485,8 @@
             blade.x + half,
             height
           )
+          // to a point just under the window, not cut off flat
+          ctx.lineTo(blade.x, height + blade.width * 4)
         }
         ctx.fill()
         ctx.globalAlpha = 1
@@ -681,7 +684,7 @@
         from: { x: number; y: number },
         to: { x: number; y: number }
       ) => {
-        const above = window.innerHeight - height
+        const above = screenBottom() - height
         for (const lily of lilies) {
           if (clock < lily.delay + STEM_RISES) continue
           const wide = lily.size * (lily.open ? 2.5 : 1.2)
@@ -735,7 +738,7 @@
       }
 
       const moveButterfly = (ms: number) => {
-        const above = window.innerHeight - height
+        const above = screenBottom() - height
         const flowers = lilies
           .filter(({ open }) => open === 1 && clock > grownAt)
           .map(({ middleX, middleY, size, tilt }) => ({

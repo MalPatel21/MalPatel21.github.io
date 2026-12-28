@@ -29,6 +29,11 @@ export const scene = {
 export const screenHeight = () =>
   document.getElementById('lily-scene')?.offsetHeight || window.innerHeight
 
+/** Where the scene's bottom edge is, in px from the top of the window. */
+export const screenBottom = () =>
+  document.getElementById('lily-scene')?.getBoundingClientRect().bottom ??
+  window.innerHeight
+
 /** How far the scene carries on below the window, in px. */
 export const belowScreen = () =>
   parseFloat(
@@ -80,7 +85,7 @@ export function shrinkToFit(reach: number, tall: number, phone: boolean) {
   measureText()
   const width = document.documentElement.clientWidth
   const room = Math.min(scene.textLeft, width - scene.textRight) - TEXT_GAP
-  const below = window.innerHeight - scene.asideBottom - TEXT_GAP
+  const below = screenBottom() - scene.asideBottom - TEXT_GAP
   const most = phone ? 0.8 : 1
   return Math.max(0.3, Math.min(most, room / reach, below / tall))
 }

@@ -8,6 +8,8 @@
  * and slightly above. It has its own small canvas that moves around, so the scene isn't redrawn for it.
  */
 
+import { screenBottom } from './scene'
+
 /* ON/OFF: a faint red reflection from the flower on its wings while it rests, which
    is blue in light mode. Set to false to turn it off. */
 const RED_REFLECTION_ON_WINGS = true
@@ -472,7 +474,8 @@ export class Butterfly {
       const corner =
         x < window.innerWidth / 2 ? 0 : document.documentElement.clientWidth
       x = corner + (x - corner) * this.shrink
-      y = window.innerHeight + (y - window.innerHeight) * this.shrink
+      const bottom = screenBottom()
+      y = bottom + (y - bottom) * this.shrink
       size = ` scale(${this.shrink})`
     }
     this.canvas.style.transform = `translate(${x - BOX / 2}px, ${y - BOX / 2}px)${size}`

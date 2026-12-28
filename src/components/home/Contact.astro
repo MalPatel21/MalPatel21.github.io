@@ -1,0 +1,53 @@
+---
+import ProjectLinks from '~/components/project/ProjectLinks.astro'
+---
+
+<section id="contact" tabindex="-1">
+  <h2 class="home-heading">Contact me</h2>
+  <p>
+    If you'd like to message me about any opportunities, please reach out to me
+    via LinkedIn. My full CV is available on request.
+  </p>
+  <ProjectLinks
+    code="https://www.linkedin.com/in/patelmalika"
+    codeText="Message me on LinkedIn"
+  />
+</section>
+
+<script>
+  /* Arriving from the menu, the Tab key carries on from here, not from the menu */
+  const arrive = () => {
+    if (location.hash === '#contact')
+      document.getElementById('contact')?.focus({ preventScroll: true })
+  }
+
+  document.addEventListener('astro:page-load', arrive)
+  document.addEventListener('click', ({ target }) => {
+    if (target instanceof Element && target.closest('a[href$="#contact"]'))
+      setTimeout(arrive)
+  })
+</script>
+
+<style>
+  section {
+    padding-bottom: 6rem;
+    outline: none;
+    box-shadow: none !important; /* it's a place to start from, not a control */
+
+    text-align: center;
+  }
+
+  p {
+    max-width: 32rem;
+    margin: 0 auto;
+
+    color: var(--home-text);
+    line-height: 1.7;
+    text-wrap: balance;
+  }
+
+  section :global(.links) {
+    justify-content: center;
+    margin-top: 2.5rem;
+  }
+</style>

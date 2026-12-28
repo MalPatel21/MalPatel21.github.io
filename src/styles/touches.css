@@ -58,6 +58,8 @@ html:not(.dark) nav .nav-link:hover {
 .nav-text {
   position: relative;
   display: inline-block;
+
+  white-space: nowrap;
 }
 
 .nav-text::after {

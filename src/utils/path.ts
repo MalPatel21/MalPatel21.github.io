@@ -35,8 +35,10 @@ export function ensureTrailingSlash(pathname: string): string {
  * '/blog/' with base '/' -> '/blog/'
  * '/blog' with base '/docs' -> '/docs/blog/'
  * '/' with base '/docs' -> '/docs/'
+ * '/#contact' with base '/' -> '/#contact' (a section of a page)
  */
 export function resolvePath(pathname: string): string {
+  if (pathname.includes('#')) return withBasePath(pathname)
   return withBasePath(ensureTrailingSlash(pathname))
 }
 

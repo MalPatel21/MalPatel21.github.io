@@ -8,6 +8,7 @@ ogImage: true
 
 import BaseLayout from '~/layouts/BaseLayout.astro'
 import Hero from '~/components/home/Hero.astro'
+import Contact from '~/components/home/Contact.astro'
 import ProjectList from '~/components/home/ProjectList.astro'
 import RenderPage from '~/components/views/RenderPage.astro'
 
@@ -23,5 +24,6 @@ import RenderPage from '~/components/views/RenderPage.astro'
     <section class="prose pt-28 pb-24">
       <RenderPage collectionType="home" id="index" />
     </section>
+    <Contact />
   </article>
 </BaseLayout>

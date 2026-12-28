@@ -7,6 +7,7 @@ ogImage: true
 
 import BaseLayout from '~/layouts/BaseLayout.astro'
 import StandardLayout from '~/layouts/StandardLayout.astro'
+import ProjectLinks from '~/components/project/ProjectLinks.astro'
 import Role from '~/components/experience/Role.astro'
 
 <BaseLayout
@@ -18,6 +19,10 @@ import Role from '~/components/experience/Role.astro'
 <StandardLayout title={frontmatter.title}>
 <Fragment slot="article">
 
+<div class="mt--12">
+  <ProjectLinks report="/Malika_Patel_CV.pdf" reportText="Download CV" />
+</div>
+
 ## Work experience
 
 <Role
@@ -26,10 +31,7 @@ import Role from '~/components/experience/Role.astro'
   dates="February 2026 to present"
 >
 
-- Automated a quarterly data process in Python that used to take about a week, cutting the time by 70%.
-- Combine and check data from library, fire and health services for monthly Power BI dashboards, reducing reporting errors by 30%.
-- Mapped noise data by postcode to find problem areas and help target safety work.
-- Present findings and recommendations to senior stakeholders.
+- Data integration, reporting and analysis for local services.
 
 </Role>
 

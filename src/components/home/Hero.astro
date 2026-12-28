@@ -1,7 +1,6 @@
 ---
 import { existsSync } from 'node:fs'
 
-import { SITE } from '~/config'
 import { withBasePath } from '~/utils/path'
 
 interface Props {
@@ -11,9 +10,9 @@ interface Props {
 
 const { title, subtitle } = Astro.props
 
-/* The CV goes in `public/` under this name. Until it's there the button is greyed
+/* The public CV: no email address or phone number in it. It goes in `public/` under this name. Until it's there the button is greyed
    out, and it's left out of the built site so it can't be a dead link. */
-const cv = `${SITE.author.replaceAll(' ', '-')}-CV.pdf`
+const cv = 'Malika_Patel_CV.pdf'
 const hasCv = existsSync(`public/${cv}`)
 ---
 
@@ -24,8 +23,14 @@ const hasCv = existsSync(`public/${cv}`)
     <a class="button" href="#projects">View my projects</a>
     {
       hasCv ? (
-        <a class="button" href={withBasePath(`/${cv}`)} download>
+        <a
+          class="button"
+          href={withBasePath(`/${cv}`)}
+          target="_blank"
+          rel="noopener"
+        >
           Download CV
+          <span class="sr-only"> (opens in a new tab)</span>
         </a>
       ) : (
         import.meta.env.DEV && (

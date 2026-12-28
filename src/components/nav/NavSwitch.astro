@@ -40,5 +40,12 @@
 
     const navOpenButton = document.getElementById('nav-open-button')
     navOpenButton?.addEventListener('click', handleBtnClickToOpen)
+
+    /* A link to somewhere on this page doesn't load a new one, so close the panel */
+    document.getElementById('nav-panel')?.addEventListener('click', (event) => {
+      const link = (event.target as Element).closest('a')
+      if (link?.hash && link.pathname === window.location.pathname)
+        document.getElementById('backdrop')?.click()
+    })
   })
 </script>

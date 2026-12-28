@@ -39,6 +39,12 @@ export const UI: Ui = {
       displayMode: 'alwaysText',
       text: 'Interests',
     },
+    {
+      path: '/#contact',
+      title: 'Contact me',
+      displayMode: 'alwaysText',
+      text: 'Contact me',
+    },
   ],
   socialLinks: [
     {
@@ -47,6 +53,13 @@ export const UI: Ui = {
       displayMode: 'alwaysIcon',
       icon: 'i-uil-github-alt',
       iconSolid: 'i-solid-github-alt',
+    },
+    {
+      link: 'https://www.linkedin.com/in/patelmalika',
+      title: 'Malika Patel on LinkedIn',
+      displayMode: 'alwaysIcon',
+      icon: 'i-uil-linkedin-alt',
+      iconSolid: 'i-solid-linkedin-alt',
     },
   ],
   navBarLayout: {

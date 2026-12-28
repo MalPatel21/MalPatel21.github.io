@@ -162,7 +162,8 @@
   const SHRINKS_OVER = 250 // ms, roughly, to fit beside a wider page
   const SCROLL_STARTLES = 30 // px down the page before the butterfly flies off
 
-  const MEADOW_ROWS = 9 // px between the rows of grass under the window
+  const MEADOW_ROWS = 10 // px between the rows of grass under the window
+  const MEADOW_OVERLAP = 60 // px it can reach up into the grass above, on iPhones
 
   const PARTICLES = 12
   const PETALS = 9 // across the whole window, though none show over the text
@@ -485,56 +486,90 @@
             blade.x + half,
             height
           )
-          // to a point just under the window, not cut off flat
-          ctx.lineTo(blade.x, height + blade.width * 4)
+          // roots of different depths under the window, so they don't end in a line
+          const deep = 5 + (blade.phase / PI) * 11
+          ctx.lineTo(blade.x - deep * blade.lean * 0.4, height + deep)
         }
         ctx.fill()
         ctx.globalAlpha = 1
       }
 
-      /* The grass under the bottom of the window, which only shows for a moment as a
-         phone's address bar moves. It stands still, so it's drawn once and kept. */
+      /* The grass under the bottom of the window, seen as a phone's address bar moves.
+         It stands still, so it's drawn once and kept. */
       const drawMeadow = () => {
         if (!below) return
+        // On iPhones it's in view for longer, so it also grows up into the grass above.
+        // Elsewhere it would only change how the window's own grass looks.
+        const over = below > 120 ? MEADOW_OVERLAP : 0
         if (!meadow || meadowIn !== look) {
           meadow = document.createElement('canvas')
           meadow.width = canvas.width
-          meadow.height = round(below * dpr)
+          meadow.height = round((over + below) * dpr)
           meadowIn = look
           const pen = meadow.getContext('2d')!
           pen.scale(dpr, dpr)
+          pen.translate(0, over)
+          pen.fillStyle = look.grass
+          const random = randomFrom(61)
+          // on iPhones the first rows stand behind the real grass, to hide its line
+          const first = over ? -2 * MEADOW_ROWS : MEADOW_ROWS
+          for (let row = first; row < below + 40; row += MEADOW_ROWS)
+            for (const [layer, blades] of grass.entries()) {
+              pen.globalAlpha = look.grassLayers[layer] ?? look.grassMiddle
+              pen.beginPath()
+              const isMiddle = layer === look.grassLayers.length
+              for (const { x, height: tall, width: wide, lean } of blades) {
+                // the short grass is thicker, and thinner in the rows furthest up
+                const skipped = isMiddle ? (row < 0 ? 0.6 : 0.2) : 0.5
+                if (random() < skipped) continue
+                const from = x + (random() - 0.5) * 30
+                const long =
+                  tall *
+                  (isMiddle ? 0.8 + random() * 1.6 : 0.65 + random() * 0.5)
+                const y = row + (random() - 0.5) * MEADOW_ROWS * 2
+                const half = wide / 2
+                const bendX = from + long * lean * 0.25
+                const bendY = y - long * 0.58
+                pen.moveTo(from - half, y)
+                pen.quadraticCurveTo(
+                  bendX - half * 0.8,
+                  bendY,
+                  from + long * lean,
+                  y - long
+                )
+                pen.quadraticCurveTo(bendX + half * 0.8, bendY, from + half, y)
+                pen.lineTo(from - long * lean * 0.1, y + long * 0.3)
+              }
+              pen.fill()
+            }
+          // as strong as the grass above where they meet, then fading away
+          pen.globalAlpha = 1
+          const fade = pen.createLinearGradient(0, -over, 0, below)
+          const meet = over / (over + below)
+          fade.addColorStop(0, '#0000')
+          fade.addColorStop(meet, '#000d')
+          fade.addColorStop(meet + (1 - meet) * 0.35, '#0008')
+          fade.addColorStop(meet + (1 - meet) * 0.9, '#0000')
+          pen.fillStyle = fade
+          pen.globalCompositeOperation = 'destination-in'
+          pen.fillRect(0, -over, width, over + below)
           // the ground deepens gradually, so there's no edge where it starts
           const ground = pen.createLinearGradient(0, 0, 0, below)
           ground.addColorStop(0, `${look.grass}00`)
           ground.addColorStop(0.6, look.grass)
           pen.fillStyle = ground
           pen.globalAlpha = look.grassMiddle * 0.3
+          pen.globalCompositeOperation = 'destination-over'
           pen.fillRect(0, 0, width, below)
-          pen.fillStyle = look.grass
-          const random = randomFrom(61)
-          for (let foot = MEADOW_ROWS; foot < below + 60; foot += MEADOW_ROWS)
-            for (const [layer, blades] of grass.entries()) {
-              pen.globalAlpha =
-                (look.grassLayers[layer] ?? look.grassMiddle) * 0.5
-              pen.beginPath()
-              for (const { x, height: tall, width: wide, lean } of blades) {
-                if (random() < 0.4) continue
-                const from = x + (random() - 0.5) * 24
-                const long = min(tall, 34) * (0.7 + random() * 0.5)
-                const y = foot + random() * MEADOW_ROWS
-                pen.moveTo(from - wide / 2, y)
-                pen.quadraticCurveTo(
-                  from + long * lean * 0.25,
-                  y - long * 0.58,
-                  from + long * lean,
-                  y - long
-                )
-                pen.lineTo(from + wide / 2, y)
-              }
-              pen.fill()
-            }
         }
-        ctx.drawImage(meadow, 0, height, width, below / scene.shrink)
+        const size = 1 / scene.shrink
+        ctx.drawImage(
+          meadow,
+          0,
+          height - over * size,
+          width,
+          (over + below) * size
+        )
       }
 
       const drawLily = (lily: Lily, time: number, strength: number) => {

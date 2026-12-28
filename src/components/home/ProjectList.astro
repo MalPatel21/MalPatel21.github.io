@@ -7,9 +7,9 @@ const groups = Object.entries(await getProjectGroups())
 <section id="projects">
   <h2 class="home-heading">Projects</h2>
   {
-    groups.map(([category, projects]) => (
+    groups.map(([category, projects], index) => (
       <div class="group">
-        <h3>{category}</h3>
+        {index > 0 && <h3>{category}</h3>}
         <ul>
           {projects.map(({ title, desc, link, tools }) => (
             <li>

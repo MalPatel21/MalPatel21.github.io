@@ -108,6 +108,7 @@ export async function getProjectGroups() {
   )
   for (const { id, data: project } of projects) {
     ;(groups[project.category] ??= []).push({
+      id,
       title: project.title,
       link: withBasePath(`/projects/${id}/`),
       desc: project.description,

@@ -163,7 +163,7 @@ html:not(.dark) nav .nav-link:hover {
 
 main:has(.project-row:is(:focus-visible, .tapped))
   .project-row:not(:focus-visible, .tapped) {
-  --strength: 0.8;
+  --strength: var(--others, 0.8);
 }
 
 /* The same with a mouse. Touch screens would leave these on after a tap */
@@ -196,7 +196,7 @@ main:has(.project-row:is(:focus-visible, .tapped))
 
   main:has(.project-row:hover)
     .project-row:not(:hover, :focus-visible, .tapped) {
-    --strength: 0.8;
+    --strength: var(--others, 0.8);
   }
 
   /* the one under the mouse is never dimmed by another that has focus */

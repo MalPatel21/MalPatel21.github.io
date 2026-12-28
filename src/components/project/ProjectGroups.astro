@@ -1,0 +1,161 @@
+---
+import { UI } from '~/config'
+import { getProjectGroups } from '~/utils/data'
+
+/* The Projects page: its headings, and the projects under each, in order. The names are
+   the files in src/content/projects/ and the ids in src/content/smaller-builds.json */
+const GROUPS: Record<string, string[]> = {
+  'Modelling and statistics': [
+    'diabetes-screening',
+    'spotify-popularity',
+    'breast-cancer-mutations',
+    'alcohol-and-heart-disease',
+  ],
+  'Data engineering and visualisation': [
+    'nyc-noise-and-parking',
+    'nyc-restaurant-inspections',
+    'parkinsons-motor-symptoms',
+  ],
+  'Databases': ['fridge-finds', 'medical-management-database'],
+}
+
+const projects = Object.values(await getProjectGroups()).flat()
+const groups = Object.entries(GROUPS).map(([heading, ids]) => ({
+  heading,
+  rows: ids.map((id) => {
+    const project = projects.find((project) => project.id === id)
+    if (!project) throw new Error(`ProjectGroups.astro: no project "${id}"`)
+    return project
+  }),
+}))
+
+const listed = Object.values(GROUPS).flat()
+const missing = projects.filter(({ id }) => !listed.includes(id))
+if (missing.length > 0)
+  throw new Error(
+    `ProjectGroups.astro: add to a group: ${missing.map(({ id }) => id).join(', ')}`
+  )
+
+const newTab = { target: '_blank', rel: 'noopener noreferrer' }
+---
+
+<div class="groups">
+  {
+    groups.map(({ heading, rows }) => (
+      <section>
+        <h2>{heading}</h2>
+        <ul>
+          {rows.map(({ title, desc, link, tools, external }) => (
+            <li>
+              <a
+                class="project-row"
+                href={link}
+                {...(external && UI.externalLink.newTab ? newTab : {})}
+              >
+                <span class="lifts">
+                  <span>
+                    <span class="title project-title">{title}</span>
+                    <span class="desc">{desc}</span>
+                  </span>
+                  {tools && <span class="project-tools">{tools}</span>}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  .groups {
+    --ground-glow: #050505;
+
+    max-width: 56.25rem;
+    margin: 0 auto;
+
+    /* the background's own colour behind the words, so they're clear over a lily */
+    text-shadow:
+      0 0 3px var(--ground-glow),
+      0 0 6px var(--ground-glow),
+      0 0 10px var(--ground-glow);
+  }
+
+  :global(html:not(.dark)) .groups {
+    --ground-glow: #dbe0ea;
+    --others: 0.9; /* the rows not pointed at: any fainter is hard to read */
+  }
+
+  /* the back link and the footer start at the same left edge as the projects */
+  :global(main:has(.groups) > footer),
+  :global(main:has(.groups) ~ footer > *) {
+    max-width: 56.25rem;
+  }
+
+  section {
+    padding-top: 4.5rem;
+  }
+
+  section:first-child {
+    padding-top: 2.5rem;
+  }
+
+  h2 {
+    margin-bottom: 0.75rem;
+
+    color: var(--quiet);
+    font-size: 0.8125rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  li + li {
+    border-top: 1px solid #8883;
+  }
+
+  :global(html:not(.dark)) li + li {
+    border-color: #56678a40;
+  }
+
+  a {
+    display: block;
+    padding: 1.75rem 0;
+  }
+
+  /* the line fills from the left here, not from the middle */
+  a::after {
+    transform-origin: left;
+  }
+
+  .lifts {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    column-gap: 3rem;
+    align-items: baseline;
+  }
+
+  .title,
+  .desc {
+    display: block;
+  }
+
+  .title {
+    font-size: 1.25rem;
+    line-height: 1.4;
+  }
+
+  .desc {
+    margin-top: 0.5rem;
+
+    color: var(--home-text);
+    line-height: 1.7;
+  }
+
+  @media (max-width: 639px) {
+    .lifts {
+      grid-template-columns: 1fr;
+      row-gap: 0.5rem;
+    }
+  }
+</style>

@@ -444,3 +444,15 @@ html.dark .rds-badge {
 .external-link-cursor {
   cursor: var(--external-link-cursor);
 }
+
+/* The hint on the Interests page, only for those the fairy comes out for: the same
+   conditions as in FairyCursor.astro */
+.fairy-hint {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .fairy-hint {
+    display: inline;
+  }
+}

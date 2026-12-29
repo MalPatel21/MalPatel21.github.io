@@ -1,0 +1,440 @@
+---
+/*
+ * A hidden surprise: catch the butterfly on the homepage with a click and a fairy comes
+ * out, which stays until the tab is closed. Catching it again, or the Escape key, sends
+ * the fairy away.
+ *
+ * It keeps the mouse company: a small ball of light on fluttering wings, which
+ * flies along beside the ordinary cursor and leaves a few sparkles behind it. It turns
+ * gold when the cursor is over anything that can be clicked.
+ *
+ * Only for a real mouse: touch screens never see it, nor do people who ask for less
+ * motion or for high contrast. It keeps out of the full screen views.
+ *
+ * To turn it off, remove <FairyCursor /> from src/layouts/BaseLayout.astro.
+ */
+---
+
+<fairy-cursor aria-hidden="true" transition:persist="fairy">
+  <div class="body">
+    <div class="hover">
+      <svg viewBox="-24 -24 48 48" width="48" height="48">
+        {
+          ['left', 'right'].map((side) => (
+            <g class={side}>
+              <g class="wing upper">
+                <path d="M1 0C4-9 10-18 21.5-22.5C21.5-15 18-8.5 14-5.5C10-2.5 6 0 2 1Z" />
+                <path class="vein" d="M3-2C8-8 13-14 19-19.5" />
+              </g>
+              <g class="wing lower">
+                <path d="M1 1C7 1 12 3.5 14 6.5C15.5 9 16 11.5 16 14.5C10 13.5 4 9 1 3Z" />
+              </g>
+            </g>
+          ))
+        }
+      </svg>
+      <span class="glow"></span>
+      <span class="light"></span>
+    </div>
+  </div>
+</fairy-cursor>
+
+<style>
+  fairy-cursor {
+    --light: #fff;
+    --glow: 122 190 255;
+    --wing: 205 232 255;
+    --edge: 225 243 255;
+
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 300;
+
+    display: none;
+
+    pointer-events: none;
+    view-transition-name: fairy;
+  }
+
+  /* a pale glow wouldn't show on the pale background */
+  :global(html:not(.dark)) fairy-cursor {
+    --glow: 52 98 214;
+    --wing: 92 132 226;
+    --edge: 44 78 176;
+  }
+
+  fairy-cursor:global(.over-link) {
+    --glow: 255 196 72;
+    --wing: 255 226 150;
+    --edge: 255 238 190;
+  }
+
+  :global(html:not(.dark)) fairy-cursor:global(.over-link) {
+    --glow: 222 140 10;
+    --wing: 226 164 56;
+    --edge: 160 98 8;
+  }
+
+  fairy-cursor:global(.here) {
+    display: block;
+  }
+
+  /* centred on where it's flying */
+  .body {
+    position: absolute;
+    top: -24px;
+    left: -24px;
+
+    width: 48px;
+    height: 48px;
+
+    scale: 0.8; /* its size */
+
+    transition:
+      transform 0.2s ease-out,
+      opacity 0.2s ease-out;
+  }
+
+  fairy-cursor:global(.here) .body {
+    animation: appear 0.45s ease-out;
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: scale(0.2);
+    }
+  }
+
+  fairy-cursor:global(.going) .body {
+    opacity: 0;
+
+    transform: scale(0.2);
+  }
+
+  .over-link .body {
+    transform: scale(1.18);
+  }
+
+  .pressed .body {
+    transform: scale(0.88);
+  }
+
+  /* bobs gently in the air */
+  .hover {
+    position: absolute;
+    inset: 0;
+
+    animation: bob 1.3s ease-in-out infinite alternate;
+  }
+
+  @keyframes bob {
+    from {
+      transform: translateY(-2.5px);
+    }
+
+    to {
+      transform: translateY(2.5px);
+    }
+  }
+
+  svg {
+    position: absolute;
+    inset: 0;
+
+    overflow: visible;
+
+    transform: rotate(var(--tilt, 0deg));
+  }
+
+  .left {
+    transform: scaleX(-1);
+  }
+
+  .wing {
+    fill: rgb(var(--wing) / 0.42);
+    stroke: rgb(var(--edge) / 0.8);
+    stroke-width: 0.7;
+    stroke-linejoin: miter;
+
+    transition:
+      fill 0.25s,
+      stroke 0.25s;
+    animation: flutter 0.17s ease-in-out infinite alternate;
+  }
+
+  .lower {
+    animation-delay: -0.06s;
+  }
+
+  .vein {
+    fill: none;
+    stroke-width: 0.45;
+  }
+
+  @keyframes flutter {
+    from {
+      transform: rotate(-9deg) scaleX(1);
+    }
+
+    to {
+      transform: rotate(13deg) scaleX(0.62);
+    }
+  }
+
+  .glow,
+  .light {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+
+    border-radius: 50%;
+
+    translate: -50% -50%;
+  }
+
+  .glow {
+    width: 34px;
+    height: 34px;
+
+    background: radial-gradient(
+      rgb(var(--glow) / 0.75),
+      rgb(var(--glow) / 0.28) 45%,
+      transparent 70%
+    );
+
+    animation: glimmer 1.6s ease-in-out infinite alternate;
+  }
+
+  .light {
+    width: 11px;
+    height: 11px;
+
+    background: radial-gradient(
+      var(--light) 45%,
+      rgb(var(--glow) / 0.85) 85%,
+      rgb(var(--glow) / 0.5)
+    );
+    box-shadow: 0 0 6px rgb(var(--glow) / 0.9);
+  }
+
+  @keyframes glimmer {
+    from {
+      opacity: 0.75;
+      transform: scale(0.92);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1.12);
+    }
+  }
+
+  fairy-cursor :global(.sparkle) {
+    position: fixed;
+    top: 0;
+    left: 0;
+
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+
+    background: rgb(var(--glow));
+    box-shadow: 0 0 5px rgb(var(--glow) / 0.9);
+  }
+</style>
+
+<script>
+  const BESIDE = { x: 23, y: -17 } // px from the tip of the cursor
+  const CATCHES_UP = 75 // ms; higher trails further behind
+  const SPARKLE_EVERY = 26 // px flown
+  const SPARKLES = 14 // at most, at once
+  const GOES = 900 // ms, for the last sparkles to fade
+  const REMEMBERED = 'fairy' // until the tab is closed
+  const SUITS = matchMedia(
+    '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)'
+  )
+  const CLICKS =
+    'a, button, summary, label, select, [role="button"], [role="tab"]'
+  const KEEPS_OUT = 'dialog, iframe'
+
+  class FairyCursorElement extends HTMLElement {
+    listeners: AbortController | null = null
+    isOut = false
+    mouse = { x: 0, y: 0 }
+    x = 0
+    y = 0
+    flown = 0 // since the last sparkle
+    tilt = 0
+    frame = 0
+    last = 0
+
+    connectedCallback() {
+      this.listeners?.abort()
+      this.listeners = new AbortController()
+      const { signal } = this.listeners
+      const passive = { signal, passive: true }
+      window.addEventListener(
+        'pointermove',
+        (event) => this.follow(event),
+        passive
+      )
+      window.addEventListener('pointerdown', () => this.press(true), passive)
+      window.addEventListener('pointerup', () => this.press(false), passive)
+      window.addEventListener('pointercancel', () => this.press(false), passive)
+      // what's under the cursor changes as the page scrolls
+      window.addEventListener('scroll', () => this.look(), passive)
+      document.addEventListener('mouseleave', () => this.leave(), { signal })
+      window.addEventListener('blur', () => this.leave(), { signal })
+      document.addEventListener(
+        'fairy',
+        (event) => this.toggle((event as CustomEvent).detail),
+        { signal }
+      )
+      window.addEventListener(
+        'keydown',
+        ({ key }) => key === 'Escape' && this.isOut && this.toggle(),
+        { signal }
+      )
+      try {
+        this.isOut = sessionStorage.getItem(REMEMBERED) === 'out'
+      } catch {
+        // with storage blocked, it just won't be there after a refresh
+      }
+      SUITS.addEventListener('change', () => this.leave(), { signal })
+    }
+
+    disconnectedCallback() {
+      this.listeners?.abort()
+      this.leave()
+    }
+
+    /** Brings it out from a place in the window, or sends it away */
+    toggle(from?: { x: number; y: number }) {
+      if (!this.isOut && (!from || !SUITS.matches)) return
+      this.isOut = !this.isOut
+      try {
+        if (this.isOut) sessionStorage.setItem(REMEMBERED, 'out')
+        else sessionStorage.removeItem(REMEMBERED)
+      } catch {
+        // as above
+      }
+      if (this.isOut && from) {
+        this.mouse = from
+        this.appear(from.x, from.y)
+        this.look()
+      }
+      // a puff of sparkles as it comes or goes
+      if (this.here) for (let i = 0; i < 9; i++) this.sparkle(46)
+      if (!this.isOut) {
+        this.classList.add('going')
+        setTimeout(() => {
+          this.classList.remove('going')
+          if (!this.isOut) this.leave()
+        }, GOES)
+      }
+    }
+
+    appear(x: number, y: number) {
+      this.x = x
+      this.y = y
+      this.flown = this.tilt = 0
+      this.classList.add('here')
+      this.wake()
+    }
+
+    wake() {
+      if (this.frame) return
+      this.last = performance.now()
+      this.frame = requestAnimationFrame((now) => this.fly(now))
+    }
+
+    get here() {
+      return this.classList.contains('here')
+    }
+
+    leave() {
+      this.classList.remove('here', 'pressed')
+      cancelAnimationFrame(this.frame)
+      this.frame = 0
+    }
+
+    press(down: boolean) {
+      this.classList.toggle('pressed', down)
+    }
+
+    /** Notices what the cursor is over */
+    look(under = document.elementFromPoint(this.mouse.x, this.mouse.y)) {
+      if (this.here)
+        this.classList.toggle('over-link', !!under?.closest(CLICKS))
+    }
+
+    follow(event: PointerEvent) {
+      if (!this.isOut) return
+      const under = event.target instanceof Element ? event.target : null
+      if (
+        event.pointerType !== 'mouse' ||
+        !SUITS.matches ||
+        under?.closest(KEEPS_OUT)
+      ) {
+        this.leave()
+        return
+      }
+      this.mouse = { x: event.clientX, y: event.clientY }
+      if (!this.here)
+        this.appear(this.mouse.x + BESIDE.x, this.mouse.y + BESIDE.y)
+      this.look(under ?? undefined)
+      this.wake()
+    }
+
+    /** One step closer to its place beside the cursor, until it's there */
+    fly(now: number) {
+      const passed = Math.min(50, Math.max(1, now - this.last))
+      this.last = now
+      const closer = 1 - Math.exp(-passed / CATCHES_UP)
+      const across = (this.mouse.x + BESIDE.x - this.x) * closer
+      const down = (this.mouse.y + BESIDE.y - this.y) * closer
+      this.x += across
+      this.y += down
+      // leans the way it's going
+      const lean = Math.max(-26, Math.min(26, (across / passed) * 24))
+      this.tilt += (lean - this.tilt) * Math.min(1, passed / 60)
+
+      const body = this.querySelector<HTMLElement>('.body')!
+      body.style.translate = `${this.x}px ${this.y}px`
+      this.style.setProperty('--tilt', `${this.tilt.toFixed(1)}deg`)
+
+      this.flown += Math.hypot(across, down)
+      if (this.flown > SPARKLE_EVERY) {
+        this.flown = 0
+        this.sparkle()
+      }
+      const settled =
+        Math.hypot(across, down) < 0.02 && Math.abs(this.tilt) < 0.2
+      this.frame = settled
+        ? 0
+        : requestAnimationFrame((later) => this.fly(later))
+    }
+
+    sparkle(spread = 10) {
+      if (this.querySelectorAll('.sparkle').length >= SPARKLES) return
+      const sparkle = document.createElement('span')
+      sparkle.className = 'sparkle'
+      sparkle.style.left = `${this.x}px`
+      sparkle.style.top = `${this.y}px`
+      this.append(sparkle)
+      const from = `translate(${-2 + (Math.random() - 0.5) * spread}px, ${-2 + (Math.random() - 0.5) * spread}px)`
+      const to = `translate(${(Math.random() - 0.5) * (spread + 12)}px, ${16 + Math.random() * 16}px)`
+      sparkle.animate(
+        [
+          { transform: `${from} scale(1)`, opacity: 0.9 },
+          { transform: `${to} scale(0.2)`, opacity: 0 },
+        ],
+        { duration: 650 + Math.random() * 350, easing: 'ease-out' }
+      ).onfinish = () => sparkle.remove()
+    }
+  }
+
+  customElements.define('fairy-cursor', FairyCursorElement)
+</script>

@@ -55,6 +55,10 @@ const WAITS_FOR_IT = 4000 // for the one from the opening screen, at the very mo
 const BETWEEN_VISITS = [18000, 36000]
 const RESTS_FOR = [9000, 16000]
 
+/* Catching it, which brings out the fairy (see FairyCursor.astro) */
+const CATCH_WITHIN = 48 // px
+const CATCH_SOON = 1500 // ms after touching it, as it's quick to fly off
+
 const REFLECTION_APPEARS = 4500
 const REFLECTION_GOES = 2500
 const REFLECTION_FLEES = 1000 // when startled, as it's soon out of sight
@@ -158,6 +162,7 @@ export class Butterfly {
   private reflection = 0 // 0 is none, 1 is all of it
   private time = 0
   private pointer: { x: number; y: number } | null = null
+  private touched = { x: 0, y: 0, at: -Infinity } // where it last was when touched
   private seenOn: Perch | undefined // the perch it was last drawn with
   private shrink = 1 // of the whole scene, on other pages
   private trail: HTMLElement[] = []
@@ -197,6 +202,17 @@ export class Butterfly {
   /** Scares it off, wherever it is. */
   startle() {
     this.startled = true
+  }
+
+  /** Whether a click there has caught it, or where it was a moment ago. */
+  isCaughtAt(x: number, y: number) {
+    const near = (at: { x: number; y: number }) =>
+      hypot(x - at.x, y - at.y) < CATCH_WITHIN
+    const justLeft = this.time - this.touched.at < CATCH_SOON
+    return (
+      (this.state !== 'away' && near({ x: this.x, y: this.y })) ||
+      (justLeft && near(this.touched))
+    )
   }
 
   /** Whether it's visiting the name, or about to. */
@@ -253,7 +269,10 @@ export class Butterfly {
 
     const perch = this.onName ? name : perches[this.perch]
     const span = max(15, (perch?.size ?? 20) * 1.25)
-    if (startled || this.isTouched(perch, span)) this.flee(area)
+    const isTouched = this.isTouched(perch, span)
+    if (isTouched && this.state !== 'fleeing')
+      this.touched = { x: this.x, y: this.y, at: this.time }
+    if (startled || isTouched) this.flee(area)
     else if (!perch && this.state !== 'fleeing') this.leave(area)
 
     if (this.state === 'resting' && perch) {

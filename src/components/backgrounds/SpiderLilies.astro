@@ -942,6 +942,16 @@
       window.addEventListener('pointermove', track, { signal })
       window.addEventListener('pointerdown', track, { signal })
       window.addEventListener('pointercancel', lose, { signal })
+      // catching the butterfly brings out the fairy, or sends it away again
+      window.addEventListener(
+        'click',
+        ({ target, clientX: x, clientY: y }) => {
+          if (scene.mode !== 'live' || !butterfly.isCaughtAt(x, y)) return
+          if (target instanceof Element && target.closest('a, button')) return
+          document.dispatchEvent(new CustomEvent('fairy', { detail: { x, y } }))
+        },
+        { signal }
+      )
       window.addEventListener(
         'pointerup',
         // a finger has gone once it lifts, though a tap still counts first
